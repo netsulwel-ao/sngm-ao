@@ -27,7 +27,7 @@ export function Settings() {
     if (!user) return
     setSaving(true)
     try {
-      await api.put(`/morgue/users/${user.id}`, { fullName: name, email })
+      await api.put('/usuarios/morgue/' + user.id, { fullName: name, email })
       toast.success('Perfil atualizado')
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Erro ao atualizar')
@@ -47,7 +47,7 @@ export function Settings() {
       return
     }
     try {
-      await api.put(`/morgue/users/${user?.id}`, { password: passForm.newPass })
+      await api.put('/usuarios/morgue/' + user?.id, { password: passForm.newPass })
       toast.success('Senha alterada com sucesso')
       setShowPasswordModal(false)
       setPassForm({ current: '', newPass: '', confirm: '' })

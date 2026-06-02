@@ -52,11 +52,11 @@ export function ReportsList() {
   const fetchData = () => {
     setLoading(true); setError(null)
     Promise.all([
-      api.get('/morgue/bodies?limit=1').catch(() => ({ data: { total: 0 } })),
-      api.get('/morgue/chambers?limit=100').catch(() => ({ data: [] })),
-      api.get('/morgue/autopsies?limit=1').catch(() => ({ data: { total: 0 } })),
+      api.get('/cadaveres?limit=1').catch(() => ({ data: { total: 0 } })),
+      api.get('/camaras?limit=100').catch(() => ({ data: [] })),
+      api.get('/autopsias?limit=1').catch(() => ({ data: { total: 0 } })),
       api.get('/morgue/blocks?limit=1').catch(() => ({ data: { total: 0 } })),
-      api.get('/morgue/releases?limit=1').catch(() => ({ data: { total: 0 } })),
+      api.get('/guias-saida?limit=1').catch(() => ({ data: { total: 0 } })),
     ])
       .then(([bodies, chambers, autopsies, blocks, releases]) => {
         const chambersData = Array.isArray(chambers.data) ? chambers.data : []

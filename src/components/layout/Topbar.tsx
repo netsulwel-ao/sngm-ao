@@ -1,7 +1,6 @@
 import { useThemeStore } from '../../store/themeStore'
 import { useAuthStore } from '../../store/authStore'
 import { ROLE_LABELS } from '../../utils/constants'
-import { Icon } from '../common/Icon'
 
 interface TopbarProps {
   title: string
@@ -14,19 +13,25 @@ export function Topbar({ title, subtitle }: TopbarProps) {
   const user = useAuthStore((s) => s.user)
 
   return (
-    <header className="h-16 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40 flex items-center justify-between px-6 lg:px-8">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h1>
-        {subtitle && <p className="text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>}
+    <header className="flex justify-between items-center w-full px-container-padding-desktop h-16 bg-surface-container-lowest border-b border-outline-variant shrink-0">
+      <div className="flex items-center gap-3">
+        <span className="material-symbols-outlined text-primary md:hidden cursor-pointer">menu</span>
+        <h2 className="font-headline-md text-headline-md font-bold text-primary">{title}</h2>
+        {subtitle && <span className="font-label-md text-label-md text-on-surface-variant/40 px-2 py-0.5 border border-outline-variant rounded hidden sm:inline">{subtitle}</span>}
       </div>
       <div className="flex items-center gap-4">
-        <button onClick={toggleTheme} className="p-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
-          <Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} />
+        <button onClick={toggleTheme} className="material-symbols-outlined text-on-surface-variant hover:bg-surface-container-high p-2 rounded-full transition-colors" title="Alternar tema">
+          {theme === 'dark' ? 'light_mode' : 'dark_mode'}
         </button>
         {user && (
-          <div className="hidden sm:flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-            <Icon name="verified" className="text-lg" />
-            {ROLE_LABELS[user.role]}
+          <div className="hidden sm:flex items-center gap-3 pl-4 border-l border-outline-variant">
+            <div className="text-right">
+              <p className="font-label-md text-label-md font-bold text-primary">{user.fullName}</p>
+              <p className="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">{ROLE_LABELS[user.role]}</p>
+            </div>
+            <div className="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-bold border border-primary-fixed-dim">
+              {user.fullName?.charAt(0)?.toUpperCase() || 'U'}
+            </div>
           </div>
         )}
       </div>

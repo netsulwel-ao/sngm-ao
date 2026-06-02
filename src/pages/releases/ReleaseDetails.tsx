@@ -51,16 +51,16 @@ export function ReleaseDetails() {
     if (!id) return
     setLoading(true)
     setError(null)
-    api.get(`/morgue/releases/${id}`)
+    api.get('/guias-saida/' + id)
       .then((res) => {
         setRelease(res.data)
         if (res.data.bodyId) {
           const bodyId = res.data.bodyId
           Promise.all([
-            api.get(`/morgue/bodies/${bodyId}`),
-            api.get(`/morgue/autopsies?limit=50`),
-            api.get(`/morgue/blocks?limit=50`),
-            api.get(`/morgue/bodies/${bodyId}/families`),
+            api.get('/cadaveres/' + bodyId),
+            api.get('/autopsias?limit=50'),
+            api.get('/morgue/blocks?limit=50'),
+            api.get('/familiares/cadaver/' + bodyId),
           ])
             .then(([b, aut, blk, fam]) => {
               setBody(b.data)
@@ -103,7 +103,7 @@ export function ReleaseDetails() {
 
   const handleComplete = async () => {
     try {
-      await api.put(`/morgue/releases/${id}/complete`, {
+      await api.put('/guias-saida/' + id + '/complete', {
         releasedAt: completeForm.releaseDate,
         releasedBy: completeForm.responsible,
         observations: completeForm.observations,

@@ -12,6 +12,6 @@ export async function createBlock(block: Partial<Block>) {
 }
 
 export async function unblockBlock(id: string) {
-  const { data } = await api.put(`/morgue/blocks/${id}/unblock`)
+  const { data } = await api.put('/morgue/blocks/' + id + '/unblock')
   return data
 }

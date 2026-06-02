@@ -50,7 +50,7 @@ export function Audit() {
     if (filters.entity) params.entity = filters.entity
     if (filters.dateFrom) params.dateFrom = filters.dateFrom
     if (filters.dateTo) params.dateTo = filters.dateTo
-    api.get('/morgue/audit', { params })
+    api.get('/logs-auditoria/morgue', { params })
       .then((res) => { setData(res.data.data); setTotal(res.data.total) })
       .catch((err) => setError(err.response?.data?.error || 'Erro de ligação ao servidor'))
       .finally(() => setLoading(false))
