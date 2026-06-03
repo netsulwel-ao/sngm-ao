@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getAutopsyById, updateAutopsy, addAutopsyReport, addAutopsyAddendum } from '../../services/autopsy.service'
+import { isReservedSegment, RESERVED_AUTOPSY_IDS } from '../../utils/routePaths'
 import type { Autopsy } from '../../types'
 import { useAuthStore } from '../../store/authStore'
 import { Card } from '../../components/common/Card'
@@ -46,7 +47,18 @@ export function AutopsyDetails() {
     }).catch((err) => setError(err.response?.data?.error || 'Erro de ligação')).finally(() => setLoading(false))
   }
 
-  useEffect(() => { fetchData() }, [id])
+  useEffect(() => {
+    if (isReservedSegment(id, RESERVED_AUTOPSY_IDS)) {
+      const target =
+        id === 'agenda' ? '/autopsies?view=agenda'
+        : id === 'realizar' ? '/autopsies?status=em_andamento'
+        : id === 'minhas' ? '/autopsies?minhas=1'
+        : '/autopsies?acao=agendar'
+      navigate(target, { replace: true })
+      return
+    }
+    fetchData()
+  }, [id])
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault(); if (!id) return

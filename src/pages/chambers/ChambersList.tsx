@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getChambers, createChamber, getNextCode } from '../../services/chamber.service'
-import type { Chamber } from '../../types'
+import { getCamaras, createCamara, getNextCode } from '../../services/chamber.service'
+import type { Camara } from '../../types'
 import { useAuthStore } from '../../store/authStore'
 import { Card } from '../../components/common/Card'
 import { ConnectionError } from '../../components/common/ConnectionError'
@@ -13,18 +13,18 @@ import toast from 'react-hot-toast'
 export function ChambersList() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
-  const canCreate = user?.role === 'admin'
-  const [chambers, setChambers] = useState<Chamber[]>([])
+  const canCreate = user?.perfil === 'Administrador Local' || user?.perfil === 'Administrador Nacional'
+  const [chambers, setChambers] = useState<Camara[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [nextCode, setNextCode] = useState('')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-  const [form, setForm] = useState({ name: '', capacity: 5, temperature: '' })
+  const [form, setForm] = useState({ numero: '', temperaturaIdeal: 4, status: 'ativa', tipoIsolamento: 'padrão' })
 
   const fetchData = () => {
     setLoading(true); setError(null)
-    getChambers({ limit: 100 })
+    getCamaras({ limit: 100 })
       .then((res) => { if (Array.isArray(res)) setChambers(res); else setError('Resposta inválida') })
       .catch((err) => setError(err.response?.data?.error || 'Erro de ligação ao servidor'))
       .finally(() => setLoading(false))
@@ -35,10 +35,15 @@ export function ChambersList() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      const created = await createChamber({ name: form.name || undefined, capacity: form.capacity, temperature: form.temperature ? Number(form.temperature) : undefined })
-      toast.success(`Câmara ${created.code} criada`)
+      const created = await createCamara({
+        numero: form.numero || nextCode,
+        temperaturaIdeal: form.temperaturaIdeal,
+        status: form.status,
+        tipoIsolamento: form.tipoIsolamento
+      })
+      toast.success(`Câmara ${created.numero} criada`)
       setShowCreate(false)
-      setForm({ name: '', capacity: 5, temperature: '' })
+      setForm({ numero: '', temperaturaIdeal: 4, status: 'ativa', tipoIsolamento: 'padrão' })
       fetchData()
     } catch (err: any) { toast.error(err.response?.data?.error || 'Erro ao criar') }
   }
@@ -47,15 +52,15 @@ export function ChambersList() {
   if (loading) return <div className="animate-pulse grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{[1, 2, 3].map((i) => <div key={i} className="h-56 bg-gray-200 dark:bg-gray-700 rounded-xl" />)}</div>
 
   const data = chambers || []
-  const totalPositions = data.reduce((a, c) => a + (c.positions?.length || 0), 0)
-  const usedPositions = data.reduce((a, c) => a + (c.positions?.filter((p) => p.status === 'ocupado').length || 0), 0)
+  const totalPositions = data.reduce((a, c) => a + (c.gavetas?.length || 0), 0)
+  const usedPositions = data.reduce((a, c) => a + (c.gavetas?.filter((p) => p.status === 'ocupada').length || 0), 0)
 
   return (
     <>
       <div className="flex flex-wrap justify-between items-start gap-3 mb-6">
         <div>
           <h1 className="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em]">Gestão de Câmaras</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">{totalPositions} posições · {usedPositions} ocupadas ({totalPositions > 0 ? Math.round(usedPositions / totalPositions * 100) : 0}%)</p>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">{totalPositions} gavetas · {usedPositions} ocupadas ({totalPositions > 0 ? Math.round(usedPositions / totalPositions * 100) : 0}%)</p>
         </div>
         {canCreate && (
           <button onClick={async () => {
@@ -76,21 +81,22 @@ export function ChambersList() {
             <p className="text-sm text-gray-400 mt-1">Clique em "Nova Câmara" para adicionar</p>
           </div>
         ) : data.map((ch) => {
-          const used = ch.positions?.filter((p) => p.status === 'ocupado').length || 0
-          const occPct = ch.capacity > 0 ? Math.min(used / ch.capacity * 100, 100) : 0
+          const total = ch.gavetas?.length || 0
+          const used = ch.gavetas?.filter((p) => p.status === 'ocupada').length || 0
+          const occPct = total > 0 ? Math.min(used / total * 100, 100) : 0
           const barColor = occPct > 90 ? '#dc2626' : occPct > 70 ? '#ca8a04' : '#16a34a'
           return (
             <Card key={ch.id}>
               <div className="p-6 cursor-pointer" onClick={() => navigate(`/chambers/${ch.id}`)}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">{ch.name || ch.code}</h2>
-                    <p className="text-sm text-gray-500">{ch.code}</p>
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">Câmara {ch.numero}</h2>
+                    <p className="text-sm text-gray-500">{ch.numero}</p>
                   </div>
                   <div className="flex items-start gap-2">
                     <div className="text-right">
                       <StatusBadge status={ch.status} />
-                      {ch.temperature != null && <p className="text-xs text-gray-400 mt-1">{ch.temperature}°C</p>}
+                      {(ch.temperaturaAtual != null || ch.temperaturaIdeal != null) && <p className="text-xs text-gray-400 mt-1">{ch.temperaturaAtual ?? ch.temperaturaIdeal}°C</p>}
                     </div>
                     <div className="relative">
                       <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === ch.id ? null : ch.id) }}
@@ -128,19 +134,19 @@ export function ChambersList() {
                   <div className="flex-1 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                     <div className="h-full rounded-full transition-all" style={{ width: `${occPct}%`, backgroundColor: barColor }} />
                   </div>
-                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">{used}/{ch.capacity}</span>
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">{used}/{total}</span>
                 </div>
 
                 <div className="grid grid-cols-5 gap-1.5">
-                  {ch.positions?.map((pos) => (
-                    <div key={pos.code}
+                  {ch.gavetas?.map((pos) => (
+                    <div key={pos.numero}
                       className={`aspect-square rounded-lg flex items-center justify-center text-xs font-mono font-medium border-2 ${
                         pos.status === 'livre' ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-700 text-green-700 dark:text-green-300'
-                        : pos.status === 'ocupado' ? 'bg-red-50 dark:bg-red-900/20 border-red-300 dark:border-red-700 text-red-700 dark:text-red-300'
+                        : pos.status === 'ocupada' ? 'bg-red-50 dark:bg-red-900/20 border-red-300 dark:border-red-700 text-red-700 dark:text-red-300'
                         : 'bg-orange-50 dark:bg-orange-900/20 border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300'
                       }`}
-                      title={`${pos.code}: ${pos.status}`}>
-                      {pos.code}
+                      title={`${pos.numero}: ${pos.status}`}>
+                      {pos.numero}
                     </div>
                   ))}
                 </div>
@@ -158,15 +164,14 @@ export function ChambersList() {
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Nova Câmara">
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Código (gerado automaticamente)</label>
+            <label className="block text-sm font-medium mb-1">Número (gerado automaticamente)</label>
             <div className="flex items-center gap-2 px-3 py-2 text-sm bg-gray-100 dark:bg-gray-700 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-mono">
               <Icon name="tag" className="text-base" />
               {nextCode || 'A calcular...'}
             </div>
           </div>
-          <div><label className="block text-sm font-medium mb-1">Nome</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex: Câmara de Refrigeração 1" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" /></div>
-          <div><label className="block text-sm font-medium mb-1">Capacidade (posições) *</label><input required type="number" min={1} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" /></div>
-          <div><label className="block text-sm font-medium mb-1">Temperatura (°C)</label><input type="number" step="0.1" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} placeholder="Ex: 4" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" /></div>
+          <div><label className="block text-sm font-medium mb-1">Número (opcional)</label><input value={form.numero} onChange={(e) => setForm({ ...form, numero: e.target.value })} placeholder="Ex: 1" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" /></div>
+          <div><label className="block text-sm font-medium mb-1">Temperatura Ideal (°C)</label><input type="number" step="0.1" value={form.temperaturaIdeal} onChange={(e) => setForm({ ...form, temperaturaIdeal: Number(e.target.value) })} placeholder="Ex: 4" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" /></div>
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-primary/90">Criar Câmara</button>

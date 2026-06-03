@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../../services/api'
-import { authorizeRelease, rejectRelease, completeRelease, cancelRelease } from '../../services/release.service'
+import { authorizeRelease, rejectRelease, completeRelease, cancelRelease, getReleaseById } from '../../services/release.service'
+import { getCadaverById } from '../../services/body.service'
+import { getFamiliaresByCadaver } from '../../services/family.service'
+import { getAutopsies } from '../../services/autopsy.service'
+import { isReservedSegment, RESERVED_RELEASE_IDS } from '../../utils/routePaths'
 import type { Release, Body, Autopsy, Block, Family } from '../../types'
 import { useAuthStore } from '../../store/authStore'
 import { Card } from '../../components/common/Card'
@@ -51,31 +55,42 @@ export function ReleaseDetails() {
     if (!id) return
     setLoading(true)
     setError(null)
-    api.get('/guias-saida/' + id)
-      .then((res) => {
-        setRelease(res.data)
-        if (res.data.bodyId) {
-          const bodyId = res.data.bodyId
-          Promise.all([
-            api.get('/cadaveres/' + bodyId),
-            api.get('/autopsias?limit=50'),
-            api.get('/morgue/blocks?limit=50'),
-            api.get('/familiares/cadaver/' + bodyId),
-          ])
-            .then(([b, aut, blk, fam]) => {
-              setBody(b.data)
-              setAutopsies(aut.data.data?.filter((a: Autopsy) => a.bodyId === bodyId) || [])
-              setBlocks(blk.data.data?.filter((bl: Block) => bl.bodyId === bodyId) || [])
-              setFamilies(Array.isArray(fam.data) ? fam.data : [])
-            })
-            .catch(() => {})
-        }
+    getReleaseById(id)
+      .then((guia) => {
+        setRelease(guia as Release)
+        const cadaverId = (guia as Release).bodyId ?? (guia as { cadaverId?: string }).cadaverId
+        if (!cadaverId) return
+        return Promise.all([
+          getCadaverById(cadaverId),
+          getAutopsies({ limit: 50 }),
+          getFamiliaresByCadaver(cadaverId),
+        ]).then(([cadaver, autopsiasRes, familiares]) => {
+          setBody({
+            id: cadaver.id,
+            code: cadaver.idUnicoNacional,
+            createdAt: cadaver.createdAt,
+            identification: { name: cadaver.nome, document: cadaver.numeroBI },
+          })
+          setAutopsies(
+            autopsiasRes.data.filter(
+              (a) => a.bodyId === cadaverId || (a as { cadaverId?: string }).cadaverId === cadaverId,
+            ),
+          )
+          setBlocks(cadaver.bloqueioJudicial ? [{ id: cadaver.id, bodyId: cadaver.id, reason: cadaver.motivoBloqueio || 'Bloqueio judicial', createdAt: cadaver.createdAt }] : [])
+          setFamilies(familiares)
+        })
       })
-      .catch((err) => setError(err.response?.data?.error || 'Erro de ligação ao servidor'))
+      .catch((err) => setError(err.response?.data?.error || err.response?.data?.message || 'Erro de ligação ao servidor'))
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { fetchData() }, [id])
+  useEffect(() => {
+    if (isReservedSegment(id, RESERVED_RELEASE_IDS)) {
+      navigate(id === 'emitir' ? '/releases?acao=emitir' : '/releases?acao=verificar', { replace: true })
+      return
+    }
+    fetchData()
+  }, [id])
 
   const handleAuthorize = async () => {
     try {

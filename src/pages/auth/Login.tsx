@@ -1,151 +1,220 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useAuthStore } from '../../store/authStore'
+import { login as loginService } from '../../services/auth.service'
 
 export function Login() {
-  const login = useAuthStore((s) => s.login)
+  const setUser = useAuthStore((s) => s.setUser)
+  const setLoading = useAuthStore((s) => s.setLoading)
+  const setError = useAuthStore((s) => s.setError)
   const error = useAuthStore((s) => s.error)
   const loading = useAuthStore((s) => s.loading)
+  
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [remember, setRemember] = useState(false)
+  const [showMFA, setShowMFA] = useState(false)
+  const [mfaCode, setMfaCode] = useState(['', '', '', '', '', ''])
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError(null)
+    setLoading(true)
     try {
-      await login(username, password)
-    } catch { }
+      const codigo = showMFA ? mfaCode.join('') : undefined
+      const result = await loginService(username, password, codigo)
+      if (result.sucesso && result.dados) {
+        setUser(result.dados.usuario)
+        localStorage.setItem('sgm-auth', JSON.stringify({
+          token: result.dados.token,
+          user: result.dados.usuario
+        }))
+      } else if (result.mfaObrigatorio) {
+        setShowMFA(true)
+      }
+    } catch (err: any) {
+      setError(err.message || 'Erro ao fazer login')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleBackToLogin = () => {
+    setShowMFA(false)
+    setMfaCode(['', '', '', '', '', ''])
+    setError(null)
+  }
+
+  const handleMFAChange = (index: number, value: string) => {
+    const newValue = value.replace(/[^0-9]/g, '')
+    if (newValue.length <= 1) {
+      const newCode = [...mfaCode]
+      newCode[index] = newValue
+      setMfaCode(newCode)
+      if (newValue && index < 5) {
+        inputRefs.current[index + 1]?.focus()
+      }
+    }
+  }
+
+  const handleMFAKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !mfaCode[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus()
+    }
+  }
+
+  const handleMFAPaste = (index: number, e: React.ClipboardEvent) => {
+    const pasteData = e.clipboardData.getData('text').slice(0, 6).split('')
+    if (pasteData.length > 0) {
+      const newCode = [...mfaCode]
+      pasteData.forEach((char, i) => {
+        if (index + i < 6) {
+          newCode[index + i] = char.replace(/[^0-9]/g, '')
+        }
+      })
+      setMfaCode(newCode)
+      const focusIndex = Math.min(index + pasteData.length, 5)
+      inputRefs.current[focusIndex]?.focus()
+      e.preventDefault()
+    }
   }
 
   return (
-    <div className="geometric-bg min-h-screen flex flex-col items-center justify-center p-gutter selection:bg-primary-fixed selection:text-on-primary-fixed">
-      <main className="w-full max-w-lg animate-[fadeIn_0.7s_ease-out]">
-        <div className="flex flex-col items-center mb-4 text-center">
-          <div className="mb-4 p-4 bg-white/10 rounded-full backdrop-blur-sm border border-white/20">
-            <div className="w-20 h-20 rounded-full bg-primary-fixed/20 flex items-center justify-center">
-              <span className="material-symbols-outlined text-[40px] text-white">shield</span>
-            </div>
+    <div className="bg-institutional min-h-screen flex flex-col font-body-md text-on-surface selection:bg-primary-fixed selection:text-on-primary overflow-x-hidden">
+      <main className="flex-grow flex items-center justify-center p-4 sm:p-gutter relative z-10">
+        <div className="bg-white w-full max-w-[440px] rounded-xl shadow-2xl overflow-hidden border border-outline-variant/30 flex flex-col items-center mx-auto">
+          <div className="w-full pt-8 pb-6 sm:pt-12 sm:pb-8 flex flex-col items-center border-b border-outline-variant/10 px-6 text-center">
+            <img alt="SNGM-AO Logo" className="h-24 sm:h-32 w-auto mb-4 sm:mb-6 object-contain" src="https://lh3.googleusercontent.com/aida/ADBb0ug27-ANcHf4q08Oyk8OdjERiqwI-d2xx6M382PoYTYoNEKumi9j6u5zILlS4GE8bKLXw_aA8ihsp7q9LtFBd0W7k5euYMPZnctTPFA4WmTC5r1AFjYgZW9uRZazt8AiAxOJu5kccIauhW9L79nVgo2aODPsWplhsXMDK1IU3W_DTsKACgHqh0ZlkyS7ekvcXyOxt38D3DA7jdCsxvz0g-KWYkRAVnizqiCAOmjHb-EsZcI_CXHf65sh_aVM" />
+            <h1 className="font-headline-md text-headline-md sm:text-headline-lg text-primary tracking-tight">SNGM-AO</h1>
+            <p className="font-label-sm text-[10px] sm:text-label-sm text-on-surface-variant/70 uppercase tracking-widest mt-1">Soberania e Dignidade</p>
           </div>
-          <h1 className="font-headline-lg text-headline-lg text-white mb-2 tracking-tight">SNGM-AO</h1>
-          <p className="font-label-md text-label-md text-primary-fixed-dim uppercase tracking-widest opacity-90">Portal Operacional</p>
-        </div>
-
-        <section className="bg-surface-container-lowest rounded-xl clinical-shadow border border-outline-variant overflow-hidden">
-          <div className="p-container-padding-desktop flex flex-col gap-6">
-            <header className="flex flex-col gap-2">
-              <h2 className="font-headline-md text-headline-md text-primary">Início de Sessão</h2>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                Autentique-se para aceder ao sistema nacional de gestão de morgues.
-              </p>
-            </header>
-
+          <div className="p-6 sm:p-10 w-full">
             {error && (
-              <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-error-container text-on-error-container font-label-md text-label-sm border border-error/20">
+              <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-lg bg-error-container text-on-error-container font-label-md text-label-sm border border-error/20">
                 <span className="material-symbols-outlined text-[18px]">error</span>
                 <span>{error}</span>
               </div>
             )}
-
-            <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-              <div className="space-y-2">
-                <label className="font-label-md text-label-md text-primary block" htmlFor="email">Email</label>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-outline group-focus-within:text-primary transition-colors">
-                    <span className="material-symbols-outlined text-[20px]">mail</span>
+            <form onSubmit={handleSubmit}>
+              <div className={showMFA ? 'hidden-stage' : 'transition-stage space-y-5 sm:space-y-6'}>
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-label-sm text-label-sm text-primary/80 px-1" htmlFor="username">Usuário ou E-mail Institucional</label>
+                    <div className="relative group">
+                      <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">person</span>
+                      <input
+                        id="username" name="username" type="text" required value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        className="w-full h-11 sm:h-12 pl-12 pr-4 bg-surface rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all outline-none font-body-md text-sm sm:text-body-md"
+                        placeholder="ex: j.silva@minsa.gv.ao"
+                      />
+                    </div>
                   </div>
-                  <input
-                    id="email" name="email" type="email" required value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 h-touch-target-min bg-white border border-outline-variant rounded-lg font-body-md focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all placeholder:text-outline-variant"
-                    placeholder="exemplo@sngm.ao"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between items-center px-1">
+                      <label className="font-label-sm text-label-sm text-primary/80" htmlFor="password">Palavra-passe</label>
+                      <a href="#" onClick={(e) => e.preventDefault()} className="font-label-sm text-label-sm text-primary hover:underline">Esqueceu?</a>
+                    </div>
+                    <div className="relative group">
+                      <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">lock</span>
+                      <input
+                        id="password" name="password" type="password" required value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full h-11 sm:h-12 pl-12 pr-4 bg-surface rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all outline-none font-body-md text-sm sm:text-body-md"
+                        placeholder="••••••••"
+                      />
+                    </div>
+                  </div>
                 </div>
+                <button type="submit" disabled={loading}
+                  className="w-full h-12 sm:h-[52px] bg-primary text-on-primary font-headline-md text-sm sm:text-body-md rounded-lg hover:bg-primary-container hover:text-on-primary-container transition-all flex items-center justify-center gap-2 group active:scale-[0.98]">
+                  {loading ? (
+                    <>
+                      <span className="material-symbols-outlined animate-spin">sync</span>
+                      <span>A autenticar...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Entrar</span>
+                      <span className="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
+                    </>
+                  )}
+                </button>
               </div>
-
-              <div className="space-y-2">
-                <label className="font-label-md text-label-md text-primary block" htmlFor="password">Senha</label>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-outline group-focus-within:text-primary transition-colors">
-                    <span className="material-symbols-outlined text-[20px]">lock</span>
+              <div className={showMFA ? 'transition-stage space-y-6 sm:space-y-8' : 'hidden-stage'}>
+                <div className="text-center">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 bg-primary-fixed text-on-primary-fixed rounded-full flex items-center justify-center mx-auto mb-4">
+                    <span className="material-symbols-outlined text-[28px] sm:text-[32px]">shield_person</span>
                   </div>
-                  <input
-                    id="password" name="password" type={showPassword ? 'text' : 'password'} required value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-12 pr-12 py-3 h-touch-target-min bg-white border border-outline-variant rounded-lg font-body-md focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all placeholder:text-outline-variant"
-                    placeholder="••••••••"
-                  />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-outline hover:text-primary transition-colors">
-                    <span className="material-symbols-outlined text-[20px]">{showPassword ? 'visibility' : 'visibility_off'}</span>
+                  <h2 className="font-headline-md text-xl sm:text-headline-md text-primary">Verificação de Segurança</h2>
+                  <p className="font-body-md text-sm sm:text-body-md text-on-surface-variant mt-2">Introduza o código de 6 dígitos enviado para o seu dispositivo móvel.</p>
+                </div>
+                <div className="grid grid-cols-6 gap-2">
+                  {mfaCode.map((digit, index) => (
+                    <input
+                      key={index}
+                      ref={(el) => { inputRefs.current[index] = el }}
+                      className="mfa-input w-full h-12 sm:h-14 bg-surface border-2 border-outline-variant rounded-xl text-center text-lg sm:text-headline-md font-bold focus:border-primary outline-none transition-all"
+                      inputMode="numeric"
+                      maxLength={1}
+                      type="text"
+                      value={digit}
+                      onChange={(e) => handleMFAChange(index, e.target.value)}
+                      onKeyDown={(e) => handleMFAKeyDown(index, e)}
+                      onPaste={(e) => handleMFAPaste(index, e)}
+                    />
+                  ))}
+                </div>
+                <div className="space-y-4">
+                  <button type="submit" disabled={loading}
+                    className="w-full h-12 sm:h-[52px] bg-primary text-on-primary font-headline-md text-sm sm:text-body-md rounded-lg hover:bg-primary-container transition-all flex items-center justify-center gap-2 active:scale-[0.98]">
+                    {loading ? (
+                      <>
+                        <span className="material-symbols-outlined animate-spin">sync</span>
+                        <span>A autenticar...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Confirmar Identidade</span>
+                        <span className="material-symbols-outlined">verified_user</span>
+                      </>
+                    )}
+                  </button>
+                  <button type="button" onClick={handleBackToLogin}
+                    className="w-full text-on-surface-variant font-label-md text-label-md hover:text-primary transition-colors flex items-center justify-center gap-1">
+                    <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+                    <span>Voltar ao início</span>
                   </button>
                 </div>
+                <div className="text-center pt-2">
+                  <p className="font-body-md text-sm text-on-surface-variant">Não recebeu o código?</p>
+                  <button type="button" className="font-label-md text-label-md text-primary font-bold hover:underline mt-1">Reenviar SMS (0:59)</button>
+                </div>
               </div>
-
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 cursor-pointer group">
-                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${remember ? 'bg-primary border-primary' : 'border-outline group-hover:border-primary'}`}>
-                    {remember && <span className="material-symbols-outlined text-[14px] text-white" style={{fontVariationSettings: "'FILL' 1"}}>check</span>}
-                  </div>
-                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="sr-only" />
-                  <span className="font-label-md text-label-md text-on-surface-variant cursor-pointer">Lembrar-me</span>
-                </label>
-                <a href="#" onClick={(e) => e.preventDefault()} className="font-label-md text-label-md text-primary hover:underline">
-                  Esqueceu a senha?
-                </a>
-              </div>
-
-              <button type="submit" disabled={loading}
-                className="w-full h-[56px] bg-primary text-on-primary font-headline-md rounded-lg hover:bg-primary/90 active:scale-[0.98] transition-all flex items-center justify-center gap-3 shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
-                {loading ? (
-                  <>
-                    <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    <span>A entrar...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Entrar</span>
-                    <span className="material-symbols-outlined">login</span>
-                  </>
-                )}
-              </button>
-
-              <p className="text-center font-label-sm text-label-sm text-on-surface-variant/60">
-                Após 3 tentativas falhadas, a conta será bloqueada por 15 minutos
-              </p>
             </form>
           </div>
-
-          <div className="px-container-padding-desktop py-4 bg-surface-container-low border-t border-outline-variant flex justify-between items-center">
-            <div className="flex items-center gap-2 opacity-60">
-              <span className="material-symbols-outlined text-primary text-[18px]">encrypted</span>
-              <span className="font-label-sm text-[10px] uppercase tracking-tighter">Conexão Segura SSL</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-status-available animate-pulse" />
-              <span className="font-label-sm text-[11px] text-on-surface-variant">Sistema Operacional</span>
-            </div>
-          </div>
-        </section>
-
-        <footer className="mt-12 text-center text-white/60 space-y-2">
-          <p className="font-label-sm text-label-sm">
-            &copy; 2024 República de Angola - Ministério da Saúde &amp; Justi&ccedil;a.
-            <span className="hidden sm:inline mx-2">|</span>
-            <br className="sm:hidden" />
-            Todos os direitos reservados.
-          </p>
-          <div className="flex items-center justify-center gap-4 pt-2">
-            <div className="h-[1px] w-8 bg-white/20" />
-            <p className="font-label-sm text-[11px] text-white/40 italic">
-              Desenvolvido por Netulwel Technologies
-            </p>
-            <div className="h-[1px] w-8 bg-white/20" />
-          </div>
-        </footer>
+        </div>
+        <div className="absolute inset-0 pointer-events-none overflow-hidden -z-10">
+          <div className="absolute top-[-10%] left-[-5%] w-[60%] sm:w-[40%] h-[60%] bg-primary-fixed/10 rounded-full blur-[80px] sm:blur-[100px]" />
+          <div className="absolute bottom-[-10%] right-[-5%] w-[60%] sm:w-[40%] h-[60%] bg-sovereign-accent/5 rounded-full blur-[80px] sm:blur-[100px]" />
+        </div>
       </main>
+      <footer className="w-full py-6 sm:py-8 px-4 sm:px-container-padding-desktop bg-black/20 backdrop-blur-md border-t border-white/5 relative z-20 footer-hide-mobile">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
+          <div className="flex flex-col items-center md:items-start order-2 md:order-1">
+            <p className="font-label-sm text-[10px] sm:text-label-sm text-white/60">Desenvolvido por</p>
+            <p className="font-headline-md text-sm sm:text-body-md text-white font-bold">Netsulwel Technologies</p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 sm:gap-gutter order-1 md:order-2">
+            <a href="#" onClick={(e) => e.preventDefault()} className="font-label-sm text-[10px] sm:text-label-sm text-white/50 hover:text-white transition-colors">Termos de Utilização</a>
+            <a href="#" onClick={(e) => e.preventDefault()} className="font-label-sm text-[10px] sm:text-label-sm text-white/50 hover:text-white transition-colors">Política de Privacidade</a>
+            <a href="#" onClick={(e) => e.preventDefault()} className="font-label-sm text-[10px] sm:text-label-sm text-white/50 hover:text-white transition-colors">Conformidade Legal</a>
+          </div>
+          <div className="flex flex-col items-center md:items-end order-3">
+            <p className="font-label-sm text-[10px] sm:text-label-sm text-white/40">© 2024 SNGM-AO. República de Angola.</p>
+            <p className="font-label-sm text-[10px] sm:text-label-sm text-white/30">Todos os direitos reservados ao Ministério da Saúde.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

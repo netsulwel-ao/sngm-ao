@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createBody } from '../../services/body.service'
-import { getChambers } from '../../services/chamber.service'
-import { updateChamberPosition } from '../../services/chamber.service'
-import type { Body, Chamber } from '../../types'
+import { createCadaver } from '../../services/body.service'
+import { getCamaras } from '../../services/chamber.service'
+// import { updateChamberPosition } from '../../services/chamber.service'
+import type { Cadaver, Camara } from '../../types'
 import { Card } from '../../components/common/Card'
 import { Modal } from '../../components/common/Modal'
 import { ConnectionError } from '../../components/common/ConnectionError'
@@ -17,21 +17,22 @@ export function BodyEntry() {
   const [step, setStep] = useState<Step>('entrada')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [chambers, setChambers] = useState<Chamber[]>([])
+  const [chambers, setChambers] = useState<Camara[]>([])
   const [form, setForm] = useState({
-    identified: true,
-    name: '', age: '', gender: '', document: '',
-    origin: '', entryDate: new Date().toISOString().slice(0, 10),
-    entryTime: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
-    observations: '',
-    documents: [] as { name: string; file: File }[],
-    chamberId: '',
-    positionCode: '',
+    estadoIdentificacao: 'identificado',
+    nome: '', idade: '', sexo: '', numeroBI: '',
+    proveniencia: '',
+    dataEntrada: new Date().toISOString().slice(0, 10),
+    horaEntrada: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+    observacoes: '',
+    fotografias: [] as string[],
+    // chamberId: '',
+    // positionCode: '',
   })
-  const [successBody, setSuccessBody] = useState<Body | null>(null)
+  const [successBody, setSuccessBody] = useState<Cadaver | null>(null)
 
   useEffect(() => {
-    getChambers({ limit: 100 })
+    getCamaras({ limit: 100 })
       .then((res) => { if (Array.isArray(res)) setChambers(res) })
       .catch(() => {})
   }, [])
@@ -40,31 +41,35 @@ export function BodyEntry() {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  const selectedChamber = chambers.find((c) => c.id === form.chamberId)
-  const freePositions = selectedChamber?.positions?.filter((p) => p.status === 'livre') || []
+  // const selectedChamber = chambers.find((c) => c.id === form.chamberId)
+  // const freePositions = selectedChamber?.positions?.filter((p) => p.status === 'livre') || []
 
   const handleSubmit = async () => {
     setLoading(true); setError(null)
     try {
-      console.log('[BodyEntry] SUBMITTING form values:', { chamberId: form.chamberId, positionCode: form.positionCode, origin: form.origin })
-      const body = await createBody({
-        entryDate: form.entryDate, entryTime: form.entryTime,
-        origin: form.origin, observations: form.observations, status: 'entrada',
-        identification: {
-          identified: form.identified,
-          name: form.identified ? form.name : undefined,
-          age: form.age ? Number(form.age) : undefined,
-          gender: form.gender || undefined,
-          document: form.document || undefined,
-        },
+      // Combine date and time into ISO string
+      const dataHoraEntrada = new Date(`${form.dataEntrada}T${form.horaEntrada}`).toISOString()
+      
+      console.log('[BodyEntry] SUBMITTING form values:', { proveniencia: form.proveniencia, dataHoraEntrada })
+      const body = await createCadaver({
+        dataHoraEntrada,
+        proveniencia: form.proveniencia,
+        observacoes: form.observacoes,
+        statusProcesso: 'entrada',
+        estadoIdentificacao: form.estadoIdentificacao,
+        nome: form.estadoIdentificacao === 'identificado' ? form.nome : undefined,
+        idade: form.idade ? Number(form.idade) : undefined,
+        sexo: form.sexo || undefined,
+        numeroBI: form.numeroBI || undefined,
+        fotografias: form.fotografias,
       })
-      console.log('[BodyEntry] body created:', { id: body.id, code: body.code })
-      if (form.chamberId && form.positionCode) {
-        console.log('[BodyEntry] allocating body to chamber:', { chamberId: form.chamberId, positionCode: form.positionCode, bodyId: body.id })
-        await updateChamberPosition(form.chamberId, form.positionCode, body.id)
-        console.log('[BodyEntry] allocation successful')
-      }
-      toast.success(form.chamberId ? 'Corpo registado e alocado à câmara' : 'Corpo registado com sucesso')
+      console.log('[BodyEntry] body created:', { id: body.id, idUnicoNacional: body.idUnicoNacional })
+      // if (form.chamberId && form.positionCode) {
+      //   console.log('[BodyEntry] allocating body to chamber:', { chamberId: form.chamberId, positionCode: form.positionCode, bodyId: body.id })
+      //   await updateChamberPosition(form.chamberId, form.positionCode, body.id)
+      //   console.log('[BodyEntry] allocation successful')
+      // }
+      toast.success('Corpo registado com sucesso')
       setSuccessBody(body)
     } catch (err: any) {
       console.error('[BodyEntry] error:', err.response?.data || err.message)
@@ -92,7 +97,7 @@ export function BodyEntry() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
               <div>
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Origem</label>
-                <select name="origin" value={form.origin} onChange={handleChange}
+                <select name="proveniencia" value={form.proveniencia} onChange={handleChange}
                   className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50">
                   <option value="">Selecione</option>
                   <option>Hospital</option><option>Via Pública</option><option>Domicílio</option>
@@ -101,12 +106,12 @@ export function BodyEntry() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Data de Entrada</label>
-                <input type="date" name="entryDate" value={form.entryDate} onChange={handleChange}
+                <input type="date" name="dataEntrada" value={form.dataEntrada} onChange={handleChange}
                   className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Hora de Entrada</label>
-                <input type="time" name="entryTime" value={form.entryTime} onChange={handleChange}
+                <input type="time" name="horaEntrada" value={form.horaEntrada} onChange={handleChange}
                   className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" />
               </div>
               <div>
@@ -116,7 +121,7 @@ export function BodyEntry() {
               </div>
             </div>
 
-            <hr className="border-gray-200 dark:border-gray-700" />
+            {/* <hr className="border-gray-200 dark:border-gray-700" />
 
             <div>
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Alocação à Câmara</h3>
@@ -127,9 +132,9 @@ export function BodyEntry() {
                   <select value={form.chamberId} onChange={(e) => setForm({ ...form, chamberId: e.target.value, positionCode: '' })}
                     className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50">
                     <option value="">Sem alocação imediata</option>
-                    {chambers.filter((c) => c.status === 'ativa' && c.positions?.some((p) => p.status === 'livre')).map((c) => {
-                      const livres = c.positions?.filter((p) => p.status === 'livre').length || 0
-                      return <option key={c.id} value={c.id}>{c.name || c.code} ({livres} livre(s))</option>
+                    {chambers.filter((c) => c.status === 'ativa' && c.gavetas?.some((g) => g.status === 'livre')).map((c) => {
+                      const livres = c.gavetas?.filter((g) => g.status === 'livre').length || 0
+                      return <option key={c.id} value={c.id}>{c.numero} ({livres} livre(s))</option>
                     })}
                   </select>
                 </div>
@@ -139,36 +144,18 @@ export function BodyEntry() {
                     <select value={form.positionCode} onChange={(e) => setForm({ ...form, positionCode: e.target.value })}
                       className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50">
                       <option value="">Selecione uma posição</option>
-                      {freePositions.map((p) => (
-                        <option key={p.code} value={p.code}>{p.code}</option>
+                      {chambers.find((c) => c.id === form.chamberId)?.gavetas?.filter((g) => g.status === 'livre').map((g) => (
+                        <option key={g.numero} value={g.numero}>{g.numero}</option>
                       ))}
                     </select>
                   </div>
                 )}
               </div>
-              {form.chamberId && selectedChamber && (
-                <div className="mt-4 flex gap-2">
-                  {selectedChamber.positions?.map((p) => (
-                    <div key={p.code}
-                      className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs font-mono font-medium border-2 cursor-pointer transition-all ${
-                        form.positionCode === p.code ? 'ring-2 ring-primary ring-offset-2' : ''
-                      } ${
-                        p.status === 'livre' ? 'bg-green-50 border-green-300 text-green-700'
-                        : p.status === 'ocupado' ? 'bg-red-50 border-red-300 text-red-700'
-                        : 'bg-orange-50 border-orange-300 text-orange-700'
-                      }`}
-                      title={`${p.code}: ${p.status === 'livre' ? 'Livre' : p.status === 'ocupado' ? 'Ocupado' : 'Reservado'}`}
-                      onClick={() => { if (p.status === 'livre') setForm({ ...form, positionCode: p.code }) }}>
-                      {p.code}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            </div> */}
 
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-2">Observações</label>
-              <textarea name="observations" value={form.observations} onChange={handleChange} rows={3}
+              <textarea name="observacoes" value={form.observacoes} onChange={handleChange} rows={3}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50"
                 placeholder="Observações de entrada..." />
             </div>
@@ -183,19 +170,19 @@ export function BodyEntry() {
               <div className="flex h-10 w-full max-w-sm rounded-lg bg-background-light dark:bg-gray-700/50 p-1">
                 <label className="flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-white dark:has-[:checked]:bg-gray-700 has-[:checked]:shadow-sm has-[:checked]:text-gray-900 dark:has-[:checked]:text-white text-gray-500 text-sm font-medium transition-all">
                   <span>Identificado</span>
-                  <input checked={form.identified} onChange={() => setForm({ ...form, identified: true })} className="invisible w-0" type="radio" />
+                  <input checked={form.estadoIdentificacao === 'identificado'} onChange={() => setForm({ ...form, estadoIdentificacao: 'identificado' })} className="invisible w-0" type="radio" />
                 </label>
                 <label className="flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-white dark:has-[:checked]:bg-gray-700 has-[:checked]:shadow-sm has-[:checked]:text-gray-900 dark:has-[:checked]:text-white text-gray-500 text-sm font-medium transition-all">
                   <span>Não Identificado</span>
-                  <input checked={!form.identified} onChange={() => setForm({ ...form, identified: false })} className="invisible w-0" type="radio" />
+                  <input checked={form.estadoIdentificacao === 'nao_identificado'} onChange={() => setForm({ ...form, estadoIdentificacao: 'nao_identificado' })} className="invisible w-0" type="radio" />
                 </label>
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
-              <div><label className="block text-sm font-medium mb-2">Nome Completo</label><input name="name" value={form.name} onChange={handleChange} disabled={!form.identified} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50 disabled:bg-gray-100" placeholder="Insira o nome completo" /></div>
-              <div><label className="block text-sm font-medium mb-2">Idade Aproximada</label><input name="age" type="number" value={form.age} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" placeholder="Ex: 45" /></div>
-              <div><label className="block text-sm font-medium mb-2">Sexo</label><select name="gender" value={form.gender} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50"><option value="">Selecione</option><option>Masculino</option><option>Feminino</option><option>Indeterminado</option></select></div>
-              <div><label className="block text-sm font-medium mb-2">Documento</label><input name="document" value={form.document} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" placeholder="Nº de documento" /></div>
+              <div><label className="block text-sm font-medium mb-2">Nome Completo</label><input name="nome" value={form.nome} onChange={handleChange} disabled={form.estadoIdentificacao !== 'identificado'} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50 disabled:bg-gray-100" placeholder="Insira o nome completo" /></div>
+              <div><label className="block text-sm font-medium mb-2">Idade Aproximada</label><input name="idade" type="number" value={form.idade} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" placeholder="Ex: 45" /></div>
+              <div><label className="block text-sm font-medium mb-2">Sexo</label><select name="sexo" value={form.sexo} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50"><option value="">Selecione</option><option>Masculino</option><option>Feminino</option><option>Indeterminado</option></select></div>
+              <div><label className="block text-sm font-medium mb-2">Número de BI</label><input name="numeroBI" value={form.numeroBI} onChange={handleChange} className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" placeholder="Nº de BI" /></div>
               <div><label className="block text-sm font-medium mb-2">Nacionalidade</label><input placeholder="Nacionalidade" className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" /></div>
               <div><label className="block text-sm font-medium mb-2">Naturalidade</label><input placeholder="Naturalidade" className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-primary/50 focus:border-primary/50" /></div>
             </div>
@@ -214,15 +201,16 @@ export function BodyEntry() {
                 <input type="file" multiple className="hidden"
                   onChange={(e) => {
                     const files = Array.from(e.target.files || [])
-                    setForm({ ...form, documents: [...form.documents, ...files.map((f) => ({ name: f.name, file: f }))] }
-                  )}} />
+                    // For now, just store file names, in real app you'd upload to storage
+                    setForm({ ...form, fotografias: [...form.fotografias, ...files.map((f) => f.name)] })
+                  }} />
               </label>
             </div>
-            {form.documents.length > 0 && (
-              <div className="space-y-2">{form.documents.map((d, i) => (
+            {form.fotografias.length > 0 && (
+              <div className="space-y-2">{form.fotografias.map((d, i) => (
                 <div key={i} className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700">
-                  <div className="flex items-center gap-3"><Icon name="description" className="text-gray-400" /><span className="text-sm text-gray-900">{d.name}</span></div>
-                  <button onClick={() => setForm({ ...form, documents: form.documents.filter((_, j) => j !== i) })} className="text-red-500 text-sm">Remover</button>
+                  <div className="flex items-center gap-3"><Icon name="description" className="text-gray-400" /><span className="text-sm text-gray-900">{d}</span></div>
+                  <button onClick={() => setForm({ ...form, fotografias: form.fotografias.filter((_, j) => j !== i) })} className="text-red-500 text-sm">Remover</button>
                 </div>
               ))}</div>
             )}
@@ -242,26 +230,26 @@ export function BodyEntry() {
               <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                 <h3 className="text-sm font-semibold mb-3">Dados de Entrada</h3>
                 <dl className="space-y-2 text-sm">
-                  <div className="flex justify-between"><dt className="text-gray-500">Origem</dt><dd>{form.origin || '-'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Data</dt><dd>{form.entryDate}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Hora</dt><dd>{form.entryTime}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Câmara</dt><dd>{selectedChamber ? `${selectedChamber.name || selectedChamber.code}/${form.positionCode}` : 'Não alocado'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Observações</dt><dd>{form.observations || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Origem</dt><dd>{form.proveniencia || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Data</dt><dd>{form.dataEntrada}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Hora</dt><dd>{form.horaEntrada}</dd></div>
+                  {/* <div className="flex justify-between"><dt className="text-gray-500">Câmara</dt><dd>{selectedChamber ? `${selectedChamber.numero}/${form.positionCode}` : 'Não alocado'}</dd></div> */}
+                  <div className="flex justify-between"><dt className="text-gray-500">Observações</dt><dd>{form.observacoes || '-'}</dd></div>
                 </dl>
               </div>
               <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                 <h3 className="text-sm font-semibold mb-3">Identificação</h3>
                 <dl className="space-y-2 text-sm">
-                  <div className="flex justify-between"><dt className="text-gray-500">Estado</dt><dd>{form.identified ? 'Identificado' : 'Não Identificado'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Nome</dt><dd>{form.name || '-'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Idade</dt><dd>{form.age || '-'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Sexo</dt><dd>{form.gender || '-'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-gray-500">Documento</dt><dd>{form.document || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Estado</dt><dd>{form.estadoIdentificacao === 'identificado' ? 'Identificado' : 'Não Identificado'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Nome</dt><dd>{form.nome || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Idade</dt><dd>{form.idade || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Sexo</dt><dd>{form.sexo || '-'}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-500">Número BI</dt><dd>{form.numeroBI || '-'}</dd></div>
                 </dl>
               </div>
               <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                 <h3 className="text-sm font-semibold mb-3">Documentação</h3>
-                <p className="text-sm text-gray-500">{form.documents.length} ficheiro(s) anexado(s)</p>
+                <p className="text-sm text-gray-500">{form.fotografias.length} ficheiro(s) anexado(s)</p>
               </div>
             </div>
           </div>
@@ -270,7 +258,7 @@ export function BodyEntry() {
   }
 
   const canNext = () => {
-    if (step === 'entrada') return form.origin && form.entryDate
+    if (step === 'entrada') return form.proveniencia && form.dataEntrada
     return true
   }
 
@@ -320,7 +308,7 @@ export function BodyEntry() {
           <div>
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">Corpo registado com sucesso!</h2>
             {successBody && (
-              <p className="text-3xl font-mono font-bold text-primary mt-2">{successBody.code}</p>
+              <p className="text-3xl font-mono font-bold text-primary mt-2">{successBody.idUnicoNacional}</p>
             )}
           </div>
           <div className="flex flex-col gap-3">

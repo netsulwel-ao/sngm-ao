@@ -1,3 +1,5 @@
+import { Icon } from './Icon'
+
 interface PaginationProps {
   page: number
   limit: number
@@ -16,7 +18,7 @@ export function Pagination({ page, limit, total, onPageChange }: PaginationProps
       <div className="flex gap-1">
         <button disabled={page <= 1} onClick={() => onPageChange(page - 1)}
           className="h-10 w-10 flex items-center justify-center rounded border border-outline-variant hover:bg-surface-container-high disabled:opacity-30 transition-colors">
-          <span className="material-symbols-outlined text-sm">chevron_left</span>
+          <Icon name="chevron_left" className="text-sm" />
         </button>
         {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
           const start = Math.max(1, Math.min(page - 2, totalPages - 4))
@@ -34,7 +36,7 @@ export function Pagination({ page, limit, total, onPageChange }: PaginationProps
         })}
         <button disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}
           className="h-10 w-10 flex items-center justify-center rounded border border-outline-variant hover:bg-surface-container-high disabled:opacity-30 transition-colors">
-          <span className="material-symbols-outlined text-sm">chevron_right</span>
+          <Icon name="chevron_right" className="text-sm" />
         </button>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getAutopsies, createAutopsy, addAutopsyReport, addAutopsyAddendum } from '../../services/autopsy.service'
 import { getBodies } from '../../services/body.service'
 import type { Autopsy, Body } from '../../types'
@@ -15,6 +16,7 @@ import { formatDate, formatDateTime } from '../../utils/formatters'
 import toast from 'react-hot-toast'
 
 export function AutopsiesList() {
+  const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const [data, setData] = useState<Autopsy[]>([])
   const [bodies, setBodies] = useState<Body[]>([])
@@ -41,6 +43,10 @@ export function AutopsiesList() {
       .finally(() => setLoading(false))
   }
 
+  useEffect(() => {
+    if (searchParams.get('acao') === 'agendar') setShowCreate(true)
+  }, [searchParams])
+
   useEffect(() => { fetchData() }, [page])
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -51,7 +57,7 @@ export function AutopsiesList() {
       setCreateForm({ bodyId: '', scheduledDate: '' })
       toast.success('Autópsia agendada')
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const handleSaveReport = async (e: React.FormEvent) => {
@@ -63,7 +69,7 @@ export function AutopsiesList() {
       setReportForm({ findings: '', causeOfDeath: '', observations: '' })
       toast.success('Relatório salvo')
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const handleAddAddendum = async (e: React.FormEvent) => {
@@ -75,19 +81,20 @@ export function AutopsiesList() {
       setAddendumContent('')
       toast.success('Adenda adicionada')
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const columns: Column<Autopsy>[] = [
     { key: 'id', header: 'ID', render: (a) => <span className="font-mono text-xs">{a.id.slice(-8)}</span> },
     { key: 'bodyId', header: 'Corpo', render: (a) => {
-      const body = bodies.find((b) => b.id === a.bodyId)
-      return body?.code || a.bodyId.slice(-8)
+      const bodyId = a.bodyId
+      const body = bodies.find((b) => b.id === bodyId)
+      return body?.code || bodyId?.slice(-8) || '-'
     }},
     { key: 'status', header: 'Estado', render: (a) => <StatusBadge status={a.status} /> },
     { key: 'scheduledDate', header: 'Agendada', render: (a) => formatDate(a.scheduledDate) },
     { key: 'performedDate', header: 'Realizada', render: (a) => formatDate(a.performedDate) },
-    { key: 'id', header: 'Ações', render: (a) => (
+    { key: 'actions', header: 'Ações', render: (a) => (
       <div className="flex gap-2">
         {a.status !== 'concluida' && user?.role === 'medico' && (
           <button onClick={() => { setShowReport(a.id); setReportForm({ findings: a.report?.findings || '', causeOfDeath: a.report?.causeOfDeath || '', observations: a.report?.observations || '' }) }}
@@ -99,6 +106,11 @@ export function AutopsiesList() {
       </div>
     )},
   ]
+
+  const scheduledBodyIds = new Set(data.map((a) => a.bodyId).filter(Boolean))
+  const availableBodies = bodies.filter(
+    (b) => b.status !== 'liberado' && b.status !== 'saiu' && !scheduledBodyIds.has(b.id),
+  )
 
   const canCreate = user?.role === 'admin' || user?.role === 'medico'
 
@@ -137,7 +149,7 @@ export function AutopsiesList() {
             <select required value={createForm.bodyId} onChange={(e) => setCreateForm({ ...createForm, bodyId: e.target.value })}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2">
               <option value="">Selecione</option>
-              {bodies.filter((b) => b.status !== 'liberado' && b.status !== 'saiu').map((b) => (
+              {availableBodies.map((b) => (
                 <option key={b.id} value={b.id}>{b.code} - {b.identification?.name || 'Não identificado'}</option>
               ))}
             </select>

@@ -61,7 +61,7 @@ export function BlocksList() {
     { key: 'authority', header: 'Autoridade', render: (b) => b.authority || '-' },
     { key: 'createdAt', header: 'Data', render: (b) => formatDate(b.createdAt) },
     { key: 'unblocked', header: 'Estado', render: (b) => (b.unblocked ? <span className="text-green-600">Removido</span> : <span className="text-red-600">Ativo</span>) },
-    { key: 'id', header: 'Ações', render: (b) => !b.unblocked && canUnblock ? (
+    { key: 'actions', header: 'Ações', render: (b) => !b.unblocked && canUnblock ? (
       <button onClick={() => handleUnblock(b.id)} className="text-green-600 hover:text-green-800 text-sm">Remover Bloqueio</button>
     ) : null },
   ]

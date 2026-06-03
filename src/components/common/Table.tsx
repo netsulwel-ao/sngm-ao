@@ -20,8 +20,8 @@ export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="bg-surface-container-high border-b border-outline-variant">
-            {columns.map((col) => (
-              <th key={col.key} className={`px-6 py-4 font-label-md text-label-sm text-on-surface-variant uppercase tracking-wider ${col.className || ''}`}>
+            {columns.map((col, colIndex) => (
+              <th key={`${col.key}-${colIndex}`} className={`px-6 py-4 font-label-md text-label-sm text-on-surface-variant uppercase tracking-wider ${col.className || ''}`}>
                 {col.header}
               </th>
             ))}
@@ -30,8 +30,8 @@ export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
         <tbody className="divide-y divide-outline-variant/30">
           {data.map((item) => (
             <tr key={keyExtractor(item)} className="hover:bg-surface-container-lowest transition-colors">
-              {columns.map((col) => (
-                <td key={col.key} className={`px-6 py-4 font-body-md text-body-md ${col.className || ''}`}>
+              {columns.map((col, colIndex) => (
+                <td key={`${col.key}-${colIndex}`} className={`px-6 py-4 font-body-md text-body-md ${col.className || ''}`}>
                   {col.render ? col.render(item) : (item as any)[col.key] ?? '-'}
                 </td>
               ))}

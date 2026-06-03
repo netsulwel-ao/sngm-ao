@@ -21,6 +21,9 @@ interface AuthState {
   error: string | null
   login: (username: string, password: string) => Promise<void>
   logout: () => void
+  setLoading: (loading: boolean) => void
+  setError: (error: string | null) => void
+  setUser: (user: User) => void
 }
 
 export const useAuthStore = create<AuthState>((set) => {
@@ -36,8 +39,13 @@ export const useAuthStore = create<AuthState>((set) => {
       set({ loading: true, error: null })
       try {
         const res = await apiLogin(username, password)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(res))
-        set({ token: res.token, user: res.user, isAuthenticated: true, loading: false })
+        if (!res.sucesso || !res.dados) {
+          throw new Error(res.mensagem || 'Erro ao iniciar sessao')
+        }
+
+        const authData = { token: res.dados.token, user: res.dados.usuario }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(authData))
+        set({ ...authData, isAuthenticated: true, loading: false })
       } catch (err: any) {
         const msg = err.response?.data?.error || 'Erro de ligação ao servidor'
         set({ loading: false, error: msg })
@@ -49,5 +57,9 @@ export const useAuthStore = create<AuthState>((set) => {
       localStorage.removeItem(STORAGE_KEY)
       set({ token: null, user: null, isAuthenticated: false })
     },
+
+    setLoading: (loading) => set({ loading }),
+    setError: (error) => set({ error }),
+    setUser: (user) => set({ user, isAuthenticated: true }),
   }
 })

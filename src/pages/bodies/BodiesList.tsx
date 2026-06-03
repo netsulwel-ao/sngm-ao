@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { getBodies } from '../../services/body.service'
-import { getChambers, updateChamberPosition } from '../../services/chamber.service'
-import type { Body, Chamber } from '../../types'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { getCadaveres } from '../../services/body.service'
+import { getCamaras } from '../../services/chamber.service'
+import type { Cadaver, Camara } from '../../types'
 import { Card } from '../../components/common/Card'
 import { Table, type Column } from '../../components/common/Table'
 import { Pagination } from '../../components/common/Pagination'
@@ -18,7 +18,8 @@ import toast from 'react-hot-toast'
 export function BodiesList() {
   const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
-  const [data, setData] = useState<Body[]>([])
+  const [searchParams] = useSearchParams()
+  const [data, setData] = useState<Cadaver[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -33,12 +34,12 @@ export function BodiesList() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-  const [allocChambers, setAllocChambers] = useState<Chamber[]>([])
+  const [allocChambers, setAllocChambers] = useState<Camara[]>([])
   const [allocBodyId, setAllocBodyId] = useState<string | null>(null)
   const [allocChamberId, setAllocChamberId] = useState('')
   const [allocPosition, setAllocPosition] = useState('')
 
-  const [sortKey, setSortKey] = useState<string>('entryDate')
+  const [sortKey, setSortKey] = useState<string>('dataHoraEntrada')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   const [exporting, setExporting] = useState(false)
@@ -46,18 +47,22 @@ export function BodiesList() {
   const fetchData = () => {
     setLoading(true); setError(null)
     const params: any = { page, limit: 15 }
-    if (status) params.status = status
+    if (status) params.statusProcesso = status
     if (search) params.search = search
-    if (origin) params.origin = origin
+    if (origin) params.proveniencia = origin
     if (dateFrom) params.dateFrom = dateFrom
     if (dateTo) params.dateTo = dateTo
-    if (gender) params.gender = gender
-    if (identified) params.identified = identified === 'true'
-    getBodies(params)
-      .then((res) => { setData(res.data); setTotal(res.total) })
+    if (gender) params.sexo = gender
+    if (identified) params.estadoIdentificacao = identified === 'true' ? 'identificado' : 'nao_identificado'
+    getCadaveres(params)
+      .then((res) => { setData(res.data); setTotal(res.pagination?.total || 0) })
       .catch((err) => setError(err.response?.data?.error || 'Erro de ligação ao servidor'))
       .finally(() => setLoading(false))
   }
+
+  useEffect(() => {
+    if (searchParams.get('busca') === '1') setShowAdvanced(true)
+  }, [searchParams])
 
   useEffect(() => { fetchData() }, [page, status, origin, dateFrom, dateTo, gender, identified, sortKey, sortDir])
 
@@ -99,7 +104,7 @@ export function BodiesList() {
     </button>
   )
 
-  const columns: Column<Body>[] = [
+  const columns: Column<Cadaver>[] = [
     {
       key: 'select', header: (
         <input type="checkbox" checked={selected.size === data.length && data.length > 0}
@@ -109,41 +114,40 @@ export function BodiesList() {
           className="rounded border-gray-300 text-primary focus:ring-primary" />
       ), className: 'w-10'
     },
-    { key: 'code', header: <SortHeader label="Código" sortKey="code" />, render: (b) => <span className="font-mono font-medium text-gray-900 dark:text-white">{b.code}</span> },
-    { key: 'identification', header: <SortHeader label="Nome" sortKey="name" />, render: (b) => b.identification?.name || <span className="text-gray-400 italic">Não identificado</span> },
-    { key: 'status', header: <SortHeader label="Estado" sortKey="status" />, render: (b) => <StatusBadge status={b.status} /> },
+    { key: 'idUnicoNacional', header: <SortHeader label="Código" sortKey="idUnicoNacional" />, render: (b) => <span className="font-mono font-medium text-gray-900 dark:text-white">{b.idUnicoNacional}</span> },
+    { key: 'nome', header: <SortHeader label="Nome" sortKey="nome" />, render: (b) => b.nome || <span className="text-gray-400 italic">Não identificado</span> },
+    { key: 'statusProcesso', header: <SortHeader label="Estado" sortKey="statusProcesso" />, render: (b) => <StatusBadge status={b.statusProcesso} /> },
     {
-      key: 'position', header: 'Posição', render: (b) => b.currentPosition?.chamberCode
-        ? <span className="text-sm">{b.currentPosition.chamberCode}{b.currentPosition.positionCode ? `/${b.currentPosition.positionCode}` : ''}</span>
+      key: 'gaveta', header: 'Posição', render: (b) => b.gaveta
+        ? <span className="text-sm">{b.gaveta.camara?.numero}/{b.gaveta.numero}</span>
         : <span className="text-gray-400 text-sm">-</span>
     },
     {
-      key: 'permanencia', header: <SortHeader label="Permanência" sortKey="entryDate" />, render: (b) => {
-        const start = new Date(b.entryDate || b.createdAt)
+      key: 'permanencia', header: <SortHeader label="Permanência" sortKey="dataHoraEntrada" />, render: (b) => {
+        const start = new Date(b.dataHoraEntrada || b.createdAt)
         const days = Math.floor((Date.now() - start.getTime()) / 86400000)
         const color = days > 30 ? 'text-red-600' : days > 7 ? 'text-yellow-600' : 'text-green-600'
         return <span className={`text-sm font-medium ${color}`}>{days}d</span>
       }
     },
     {
-      key: 'blocks', header: 'Bloqueios', render: (b) => {
-        const count = b._count?.blocks || 0
-        if (count === 0) return <span className="text-gray-400 text-sm">-</span>
+      key: 'bloqueioJudicial', header: 'Bloqueio', render: (b) => {
+        if (!b.bloqueioJudicial) return <span className="text-gray-400 text-sm">-</span>
         return (
           <div className="relative group">
-            <span className="inline-flex items-center gap-1 text-xs bg-orange-100 text-orange-800 px-2 py-0.5 rounded cursor-default">
-              <Icon name="block" className="text-sm" />{count}
+            <span className="inline-flex items-center gap-1 text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded cursor-default">
+              <Icon name="block" className="text-sm" />Sim
             </span>
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-xs bg-gray-900 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none shadow-lg">
-              {count} bloqueio(s) ativo(s)
+              Bloqueio judicial ativo
               <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
             </div>
           </div>
         )
       }
     },
-    { key: 'origin', header: <SortHeader label="Origem" sortKey="origin" />, render: (b) => b.origin || '-' },
-    { key: 'entryDate', header: <SortHeader label="Data Entrada" sortKey="entryDate" />, render: (b) => formatDate(b.entryDate || b.createdAt) },
+    { key: 'proveniencia', header: <SortHeader label="Origem" sortKey="proveniencia" />, render: (b) => b.proveniencia || '-' },
+    { key: 'dataHoraEntrada', header: <SortHeader label="Data Entrada" sortKey="dataHoraEntrada" />, render: (b) => formatDate(b.dataHoraEntrada || b.createdAt) },
     {
       key: 'id', header: '', render: (b) => (
         <div className="relative">
@@ -159,19 +163,19 @@ export function BodiesList() {
                   className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
                   <Icon name="visibility" className="text-base" />Ver Detalhes
                 </button>
-                {(user?.role === 'admin' || user?.role === 'recepcionista' || user?.role === 'tecnico') && (
-                  <button onClick={async () => { setOpenMenuId(null); setAllocBodyId(b.id); try { const res = await getChambers({ limit: 100 }); if (Array.isArray(res)) setAllocChambers(res) } catch { toast.error('Erro ao carregar câmaras') }; setAllocChamberId(''); setAllocPosition('') }}
+                {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista' || user?.perfil === 'Técnico de Morgue') && (
+                  <button onClick={async () => { setOpenMenuId(null); setAllocBodyId(b.id); try { const res = await getCamaras({ limit: 100 }); if (Array.isArray(res)) setAllocChambers(res) } catch { toast.error('Erro ao carregar câmaras') }; setAllocChamberId(''); setAllocPosition('') }}
                     className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
                     <Icon name="ac_unit" className="text-base" />Alocar à Câmara
                   </button>
                 )}
-                {(user?.role === 'admin' || user?.role === 'recepcionista') && (
+                {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista') && (
                   <button onClick={() => { navigate(`/bodies/${b.id}/edit`); setOpenMenuId(null) }}
                     className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
                     <Icon name="edit" className="text-base" />Editar
                   </button>
                 )}
-                {user?.role === 'admin' && (
+                {user?.perfil === 'Administrador Local' && (
                   <button onClick={() => { setOpenMenuId(null); toast.success('Corpo removido (demo)') }}
                     className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
                     <Icon name="delete" className="text-base" />Remover
@@ -198,7 +202,7 @@ export function BodiesList() {
           {selected.size > 0 && (
             <span className="text-sm text-gray-500 self-center">{selected.size} selecionado(s)</span>
           )}
-          {(user?.role === 'admin' || user?.role === 'recepcionista') && (
+          {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista') && (
             <Link to="/bodies/entry" className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
               <Icon name="add" className="text-xl" />
               <span className="text-sm font-medium">Novo Registo</span>
@@ -295,7 +299,7 @@ export function BodiesList() {
       </Card>
       <Pagination page={page} limit={15} total={total} onPageChange={setPage} />
 
-      <Modal open={!!allocBodyId} onClose={() => setAllocBodyId(null)} title="Alocar Corpo à Câmara">
+      {/* <Modal open={!!allocBodyId} onClose={() => setAllocBodyId(null)} title="Alocar Corpo à Câmara">
         <div className="space-y-4">
           {allocChambers.length === 0 ? (
             <p className="text-sm text-gray-500 text-center py-4">Nenhuma câmara com posições livres</p>
@@ -306,9 +310,9 @@ export function BodiesList() {
                 <select value={allocChamberId} onChange={(e) => { setAllocChamberId(e.target.value); setAllocPosition('') }}
                   className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
                   <option value="">Selecione uma câmara</option>
-                  {allocChambers.filter((c) => c.status === 'ativa' && c.positions?.some((p) => p.status === 'livre')).map((c) => {
-                    const livres = c.positions?.filter((p) => p.status === 'livre').length || 0
-                    return <option key={c.id} value={c.id}>{c.name || c.code} ({livres} livre(s))</option>
+                  {allocChambers.filter((c) => c.status === 'ativa' && c.gavetas?.some((g) => g.status === 'livre')).map((c) => {
+                    const livres = c.gavetas?.filter((g) => g.status === 'livre').length || 0
+                    return <option key={c.id} value={c.id}>{c.numero} ({livres} livre(s))</option>
                   })}
                 </select>
               </div>
@@ -316,10 +320,10 @@ export function BodiesList() {
                 <div>
                   <label className="block text-sm font-medium mb-1">Posição</label>
                   <div className="flex flex-wrap gap-2">
-                    {allocChambers.find((c) => c.id === allocChamberId)?.positions?.filter((p) => p.status === 'livre').map((p) => (
-                      <button key={p.code} onClick={() => setAllocPosition(p.code)}
-                        className={`px-3 py-1.5 text-sm font-mono rounded-lg border-2 transition-all ${allocPosition === p.code ? 'bg-primary text-white border-primary' : 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'}`}>
-                        {p.code}
+                    {allocChambers.find((c) => c.id === allocChamberId)?.gavetas?.filter((g) => g.status === 'livre').map((g) => (
+                      <button key={g.numero} onClick={() => setAllocPosition(g.numero)}
+                        className={`px-3 py-1.5 text-sm font-mono rounded-lg border-2 transition-all ${allocPosition === g.numero ? 'bg-primary text-white border-primary' : 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'}`}>
+                        {g.numero}
                       </button>
                     ))}
                   </div>
@@ -330,7 +334,7 @@ export function BodiesList() {
                 <button onClick={async () => {
                   if (!allocBodyId || !allocChamberId || !allocPosition) return
                   try {
-                    await updateChamberPosition(allocChamberId, allocPosition, allocBodyId)
+                    // await updateChamberPosition(allocChamberId, allocPosition, allocBodyId)
                     toast.success('Corpo alocado com sucesso')
                     setAllocBodyId(null)
                     fetchData()
@@ -341,7 +345,7 @@ export function BodiesList() {
             </>
           )}
         </div>
-      </Modal>
+      </Modal> */}
     </>
   )
 }

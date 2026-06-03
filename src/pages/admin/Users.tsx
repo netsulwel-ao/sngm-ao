@@ -30,12 +30,12 @@ export function Users() {
   const fetchData = () => {
     setLoading(true)
     setError(null)
-    const params: any = { page, limit: 20 }
+    const params: { page: number; limit: number; role?: string; active?: boolean } = { page, limit: 20 }
     if (filterRole) params.role = filterRole
     if (filterActive) params.active = filterActive === 'true'
     getUsers(params)
       .then((res) => { setData(res.data); setTotal(res.total) })
-      .catch((err) => setError(err.response?.data?.error || 'Erro de ligação ao servidor'))
+      .catch((err) => setError(err.response?.data?.message || err.response?.data?.error || 'Erro de ligação ao servidor'))
       .finally(() => setLoading(false))
   }
 
@@ -57,19 +57,19 @@ export function Users() {
       setEditId(null)
       setForm({ username: '', password: '', fullName: '', email: '', role: 'admin' })
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
-  const handleToggle = async (id: string) => {
-    try { await toggleUserStatus(id); toast.success('Estado alterado'); fetchData() }
-    catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+  const handleToggle = async (id: string, active: boolean) => {
+    try { await toggleUserStatus(id, active); toast.success('Estado alterado'); fetchData() }
+    catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const handleResetPassword = async (id: string, username: string) => {
     try {
       const res = await resetPassword(id)
       setShowPass({ username, password: res.tempPassword })
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const handleDelete = async (id: string) => {
@@ -78,11 +78,11 @@ export function Users() {
       toast.success('Utilizador removido')
       setDeleteConfirm(null)
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const openEdit = (u: User) => {
-    setForm({ username: u.username, password: '', fullName: u.fullName, email: u.email || '', role: u.role })
+    setForm({ username: u.username ?? u.email, password: '', fullName: u.fullName ?? u.nome, email: u.email || '', role: u.role ?? u.perfil })
     setEditId(u.id)
     setShowCreate(true)
   }
@@ -99,15 +99,15 @@ export function Users() {
     { key: 'email', header: 'Email', render: (u) => u.email || '-' },
     { key: 'role', header: 'Função', render: (u) => {
       const colors: Record<string, string> = { admin: 'bg-red-100 text-red-800', medico: 'bg-blue-100 text-blue-800', tecnico: 'bg-amber-100 text-amber-800', recepcionista: 'bg-green-100 text-green-800', financeiro: 'bg-purple-100 text-purple-800', funeraria: 'bg-gray-100 text-gray-800', policia: 'bg-indigo-100 text-indigo-800', administrativo: 'bg-cyan-100 text-cyan-800' }
-      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[u.role] || 'bg-gray-100 text-gray-800'}`}>{ROLE_LABELS[u.role] || u.role}</span>
+      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[u.role ?? ''] || 'bg-gray-100 text-gray-800'}`}>{u.role ? ROLE_LABELS[u.role] : u.perfil}</span>
     }},
     { key: 'active', header: 'Estado', render: (u) => <StatusBadge status={u.active ? 'ativa' : 'inativa'} /> },
     { key: 'lastLogin', header: 'Último Login', render: (u) => u.lastLogin ? formatDate(u.lastLogin) : '-' },
-    { key: 'id', header: 'Ações', render: (u) => (
+    { key: 'actions', header: 'Ações', render: (u) => (
       <div className="flex gap-2">
         <button onClick={() => openEdit(u)} className="text-primary hover:text-primary/80 text-sm">Editar</button>
-        <button onClick={() => handleResetPassword(u.id, u.username)} className="text-amber-600 hover:text-amber-700 text-sm whitespace-nowrap">Redefinir Senha</button>
-        <button onClick={() => handleToggle(u.id)} className={`text-sm ${u.active ? 'text-red-600' : 'text-green-600'}`}>
+        <button onClick={() => handleResetPassword(u.id, u.username ?? u.email)} className="text-amber-600 hover:text-amber-700 text-sm whitespace-nowrap">Redefinir Senha</button>
+        <button onClick={() => handleToggle(u.id, !!u.active)} className={`text-sm ${u.active ? 'text-red-600' : 'text-green-600'}`}>
           {u.active ? 'Desativar' : 'Ativar'}
         </button>
         <button onClick={() => setDeleteConfirm(u.id)} className="text-red-600 hover:text-red-700 text-sm">Excluir</button>

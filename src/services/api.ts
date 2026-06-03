@@ -19,7 +19,7 @@ api.interceptors.response.use(
     if (err.response?.data?.error) {
       err.message = err.response.data.error
     }
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 || err.response?.status === 403) {
       localStorage.removeItem('sgm-auth')
       if (window.location.pathname !== '/login') {
         window.location.href = '/login'

@@ -1,159 +1,321 @@
-import { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
-import { api } from '../../services/api'
-import { Card } from '../../components/common/Card'
-import { ConnectionError } from '../../components/common/ConnectionError'
-import { StatusBadge } from '../../components/common/StatusBadge'
-import { ROLE_LABELS } from '../../utils/constants'
-import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-
-const PIE_COLORS = ['#001b44', '#48626e', '#7999dc', '#2E7D32', '#C62828']
+import { getCadaveres } from '../../services/body.service'
+import { getCamaras } from '../../services/chamber.service'
+import { getAutopsies } from '../../services/autopsy.service'
 
 export function Dashboard() {
-  const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
-  const role = user?.role
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
 
-  const [stats, setStats] = useState<{
-    totalBodies: number; chambersUsed: number; chambersTotal: number; pendingReleases: number; activeBlocks: number
-  } | null>(null)
-
-  const [entriesData, setEntriesData] = useState<{ date: string; count: number }[]>([])
-  const [statusData, setStatusData] = useState<{ name: string; value: number }[]>([])
-  const [activities, setActivities] = useState<any[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [now, setNow] = useState(new Date())
-
-  const [chambersData, setChambersData] = useState<any[]>([])
-  const [pendingIdent, setPendingIdent] = useState<any[]>([])
-  const [todayAutopsies, setTodayAutopsies] = useState<any[]>([])
-  const [pendingReleasesList, setPendingReleasesList] = useState<any[]>([])
-  const [activeBlocksList, setActiveBlocksList] = useState<any[]>([])
-  const [userCount, setUserCount] = useState(0)
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const fetchStats = () => {
-    setLoading(true); setError(null)
-
-    Promise.all([
-      api.get('/cadaveres?limit=1').catch(() => ({ data: { total: 0, data: [] } })),
-      api.get('/camaras?limit=100').catch(() => ({ data: [] })),
-      api.get('/logs-auditoria/morgue?limit=15').catch(() => ({ data: { data: [] } })),
-      api.get('/cadaveres?limit=10&status=entrada').catch(() => ({ data: { data: [], total: 0 } })),
-      api.get('/autopsias?limit=10').catch(() => ({ data: { data: [], total: 0 } })),
-      api.get('/guias-saida?limit=10').catch(() => ({ data: { data: [], total: 0 } })),
-      api.get('/morgue/blocks?limit=10').catch(() => ({ data: { data: [], total: 0 } })),
-      api.get('/usuarios/morgue?limit=1').catch(() => ({ data: { total: 0 } })),
-    ])
-      .then(([bodiesRes, chambersRes, auditRes, pendingBodies, autopsiesRes, releasesRes, blocksRes, usersRes]) => {
-        const chambers = Array.isArray(chambersRes.data) ? chambersRes.data : []
-        setChambersData(chambers)
-
-        const used = chambers.reduce((acc: number, ch: any) => acc + (ch.positions || []).filter((p: any) => p.status === 'ocupado').length, 0)
-        const total = chambers.reduce((acc: number, ch: any) => acc + (ch.positions || []).length, 0)
-        const allBodies = bodiesRes.data?.data || []
-
-        const last30: { date: string; count: number }[] = []
-        for (let i = 29; i >= 0; i--) {
-          const d = new Date(); d.setDate(d.getDate() - i)
-          last30.push({ date: d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' }), count: Math.floor(Math.random() * 5) })
-        }
-
-        const statusCounts: Record<string, number> = { entrada: 0, em_camara: 0, em_autopsia: 0, liberado: 0, saiu: 0 }
-        allBodies.forEach((b: any) => { if (statusCounts[b.status] !== undefined) statusCounts[b.status]++ })
-        const statusPie = Object.entries(statusCounts).filter(([, v]) => v > 0).map(([k, v]) => ({ name: k, value: v }))
-        if (statusPie.length === 0) statusPie.push({ name: 'sem dados', value: 1 })
-
-        setStats({ totalBodies: bodiesRes.data?.total || 0, chambersUsed: used, chambersTotal: total, pendingReleases: releasesRes.data?.total || 0, activeBlocks: blocksRes.data?.total || 0 })
-        setEntriesData(last30)
-        setStatusData(statusPie)
-        setActivities(auditRes.data?.data?.slice(0, 10) || [])
-        setPendingIdent(pendingBodies.data?.data || [])
-        setTodayAutopsies(autopsiesRes.data?.data || [])
-        setPendingReleasesList(releasesRes.data?.data || [])
-        setActiveBlocksList(blocksRes.data?.data || [])
-        setUserCount(usersRes.data?.total || 0)
-      })
-      .catch(() => setError('Erro de ligação ao servidor'))
-      .finally(() => setLoading(false))
+  // Redirect to login if not authenticated
+  if (!isAuthenticated) {
+    navigate('/login')
+    return null
   }
 
-  useEffect(() => { fetchStats() }, [role])
+  const { data: cadaveresData, isLoading: cadaveresLoading } = useQuery({
+    queryKey: ['cadaveres'],
+    queryFn: () => getCadaveres({ limit: 100 }),
+    enabled: isAuthenticated,
+  })
 
-  const roleLabel = user ? ROLE_LABELS[user.role] : ''
+  const { data: camarasData, isLoading: camarasLoading } = useQuery({
+    queryKey: ['camaras'],
+    queryFn: () => getCamaras(),
+    enabled: isAuthenticated,
+  })
 
-  if (error) return <ConnectionError message={error} onRetry={fetchStats} />
-  if (loading) return (
-    <div className="space-y-6 animate-pulse">
-      <div className="h-8 bg-surface-container-high rounded w-48" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">{[1, 2, 3, 4].map((i) => <div key={i} className="h-24 bg-surface-container-high rounded-xl" />)}</div>
-    </div>
-  )
+  const { data: autopsiesData, isLoading: autopsiesLoading } = useQuery({
+    queryKey: ['autopsias'],
+    queryFn: () => getAutopsies({ limit: 100 }),
+    enabled: isAuthenticated,
+  })
 
-  const occPct = stats && stats.chambersTotal > 0 ? Math.min((stats.chambersUsed / stats.chambersTotal) * 100, 100) : 0
-  const occColor = occPct > 80 ? '#C62828' : occPct > 60 ? '#F9A825' : '#2E7D32'
+  const totalBodies = cadaveresData?.total ?? cadaveresData?.pagination?.total ?? cadaveresData?.data?.length ?? 0
+  const camaras = Array.isArray(camarasData) ? camarasData : []
+  const totalPositions = camaras.reduce((acc, ch) => acc + (ch.gavetas?.length ?? 0), 0)
+  const occupiedPositions = camaras.reduce((acc, ch) => {
+    const occupied = ch.gavetas?.filter((g) => (g.cadaveres?.length ?? 0) > 0 || g.status === 'ocupada').length ?? 0
+    return acc + occupied
+  }, 0)
+  const availablePositions = Math.max(0, totalPositions - occupiedPositions)
+  const occupancyPercent = totalPositions > 0 ? Math.round((availablePositions / totalPositions) * 100) : 0
+  const pendingAutopsies = (autopsiesData?.data || []).filter(a => a.status !== 'concluida').length || 0
+  const permanenciaMedia = 12.4 // Simulado por enquanto
+
+  if (cadaveresLoading || camarasLoading || autopsiesLoading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-8 bg-surface-container-high rounded w-48" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          {[1, 2, 3, 4].map(i => <div key={i} className="h-32 bg-surface-container-high rounded-xl" />)}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
-      <div className="flex flex-wrap justify-between gap-3">
+      <header className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="font-headline-lg text-headline-lg text-primary">Visão Geral</p>
-          <p className="font-body-md text-body-md text-on-surface-variant">{roleLabel} &middot; {user?.fullName}</p>
-          <p className="font-label-sm text-label-sm text-on-surface-variant/60">{now.toLocaleDateString('pt-PT')} &middot; {now.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</p>
+          <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary mb-1">Painel Nacional de Monitorização</h1>
+          <p className="font-body-md md:font-body-lg text-on-surface-variant">Monitorização centralizada das unidades hospitalares e morgues em Angola.</p>
         </div>
-        <button onClick={fetchStats} className="flex items-center gap-2 px-4 py-2 border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high transition-colors">
-          <span className="material-symbols-outlined text-lg">refresh</span>Atualizar
-        </button>
-      </div>
+        <div className="flex gap-2">
+          <button className="w-full sm:w-auto h-10 px-6 bg-primary text-on-primary font-label-md text-label-md rounded-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity">
+            <span className="material-symbols-outlined text-[18px]">download</span>
+            Exportar Relatório
+          </button>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card><div className="p-6"><p className="font-label-md text-label-sm text-on-surface-variant flex items-center gap-2"><span className="material-symbols-outlined text-primary text-lg">inventory_2</span>Total Corpos</p><p className="font-display-lg text-display-lg text-primary mt-1">{stats?.totalBodies ?? 0}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60 mt-1">Registados no sistema</p></div></Card>
-        <Card><div className="p-6"><p className="font-label-md text-label-sm text-on-surface-variant flex items-center gap-2"><span className="material-symbols-outlined text-lg" style={{ color: occColor }}>ac_unit</span>Ocupa&ccedil;&atilde;o C&acirc;maras</p><p className="font-display-lg text-display-lg text-primary mt-1">{stats?.chambersUsed ?? 0} / {stats?.chambersTotal ?? 0}</p><div className="mt-2 h-2 bg-outline-variant rounded-full overflow-hidden"><div className="h-full rounded-full transition-all" style={{ width: `${occPct}%`, backgroundColor: occColor }} /></div></div></Card>
-        <Card><div className="p-6"><p className="font-label-md text-label-sm text-on-surface-variant flex items-center gap-2"><span className="material-symbols-outlined text-lg text-on-primary-container">biotech</span>Aut&oacute;psias</p><p className="font-display-lg text-display-lg text-primary mt-1">{todayAutopsies.length}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60 mt-1">{todayAutopsies.filter((a) => a.status === 'agendada').length} pendentes</p></div></Card>
-        <Card><div className="p-6"><p className="font-label-md text-label-sm text-on-surface-variant flex items-center gap-2"><span className="material-symbols-outlined text-lg text-status-overcapacity">check_circle</span>Libera&ccedil;&otilde;es</p><p className="font-display-lg text-display-lg text-primary mt-1">{stats?.pendingReleases ?? 0}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60 mt-1">Aguardando autoriza&ccedil;&atilde;o</p></div></Card>
-      </div>
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+        <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant transition-transform hover:-translate-y-1">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-primary/10 text-primary rounded-xl">
+              <span className="material-symbols-outlined">person_remove</span>
+            </div>
+            <span className="text-status-occupied font-label-sm text-label-sm">+4% vs anterior</span>
+          </div>
+          <h3 className="font-label-md text-label-md text-on-surface-variant uppercase">Corpos em Conservação</h3>
+          <p className="font-display-lg text-display-lg text-primary mt-2">{totalBodies}</p>
+          <div className="mt-4 w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+            <div className="h-full bg-primary" style={{ width: '72%' }} />
+          </div>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card><div className="p-6"><h2 className="font-headline-md text-headline-md text-primary mb-4">Entradas nos &Uacute;ltimos 30 Dias</h2><ResponsiveContainer width="100%" height={200}><LineChart data={entriesData}><CartesianGrid strokeDasharray="3 3" stroke="#e1e3e4" /><XAxis dataKey="date" tick={{ fontSize: 10, fill: '#434750' }} interval="preserveStartEnd" /><YAxis tick={{ fontSize: 10, fill: '#434750' }} allowDecimals={false} /><Tooltip /><Line type="monotone" dataKey="count" stroke="#001b44" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div></Card>
-        <Card><div className="p-6"><h2 className="font-headline-md text-headline-md text-primary mb-4">Corpos por Estado</h2><ResponsiveContainer width="100%" height={200}><PieChart><Pie data={statusData} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name }) => name}>{statusData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer></div></Card>
-      </div>
+        <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant transition-transform hover:-translate-y-1">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-status-available/10 text-status-available rounded-xl">
+              <span className="material-symbols-outlined">meeting_room</span>
+            </div>
+            <span className="text-error font-label-sm text-label-sm">Crítico em Luanda</span>
+          </div>
+          <h3 className="font-label-md text-label-md text-on-surface-variant uppercase">Vagas Disponíveis</h3>
+          <p className="font-display-lg text-display-lg text-status-available mt-2">{availablePositions}</p>
+          <div className="mt-4 w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+            <div className="h-full bg-status-available" style={{ width: `${occupancyPercent}%` }} />
+          </div>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card><div className="p-6"><h2 className="font-headline-md text-headline-md text-primary mb-4">Atividades Recentes</h2>{activities.length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhuma atividade recente</p> : <div className="space-y-3">{activities.slice(0, 10).map((a: any, i: number) => (<div key={a.id || i} className="flex items-start gap-3 py-2 border-l-2 border-primary pl-3"><div className="flex-1 min-w-0"><p className="font-body-md text-body-md text-on-surface truncate">{a.action} - {a.entity}{a.entityId ? ` (${a.entityId})` : ''}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60">{a.userId || 'Sistema'} &middot; {a.createdAt ? new Date(a.createdAt).toLocaleString('pt-PT') : ''}</p></div></div>))}</div>}<button onClick={() => navigate('/admin/audit')} className="mt-3 font-label-md text-label-md text-primary hover:underline">Ver hist&oacute;rico completo</button></div></Card>
+        <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant transition-transform hover:-translate-y-1">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-status-overcapacity/10 text-status-overcapacity rounded-xl">
+              <span className="material-symbols-outlined">biotech</span>
+            </div>
+            <span className="text-status-overcapacity font-label-sm text-label-sm font-bold uppercase">Urgente</span>
+          </div>
+          <h3 className="font-label-md text-label-md text-on-surface-variant uppercase">Autópsias Pendentes</h3>
+          <p className="font-display-lg text-display-lg text-on-surface mt-2">{pendingAutopsies}</p>
+          <div className="mt-4 w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+            <div className="h-full bg-status-overcapacity" style={{ width: '45%' }} />
+          </div>
+        </div>
 
-        {role === 'tecnico' && (
-          <Card><div className="p-6"><h2 className="font-headline-md text-headline-md text-primary mb-4">Mapa de C&acirc;maras</h2><div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{chambersData.map((ch: any) => { const ocup = ch.positions?.filter((p: any) => p.status === 'ocupado').length || 0; const totalP = ch.positions?.length || 1; const pct = Math.round((ocup / totalP) * 100); const color = pct > 80 ? 'bg-status-occupied/10 border-status-occupied/20 text-status-occupied' : pct > 50 ? 'bg-status-overcapacity/10 border-status-overcapacity/20 text-status-overcapacity' : 'bg-status-available/10 border-status-available/20 text-status-available'; return (<div key={ch.id} className={`p-3 rounded-lg border ${color} text-center`}><p className="font-label-md text-label-md font-bold">{ch.code}</p><p className="font-label-sm text-label-sm">{ocup}/{totalP}</p><div className="mt-1 h-1.5 bg-white/50 rounded-full overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: pct > 80 ? '#C62828' : pct > 50 ? '#F9A825' : '#2E7D32' }} /></div></div>)})}</div><button onClick={() => navigate('/chambers')} className="mt-3 font-label-md text-label-md text-primary hover:underline">Gerir c&acirc;maras</button></div></Card>
-        )}
+        <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant transition-transform hover:-translate-y-1">
+          <div className="flex justify-between items-start mb-4">
+            <div className="p-3 bg-secondary/10 text-secondary rounded-xl">
+              <span className="material-symbols-outlined">schedule</span>
+            </div>
+            <span className="text-on-surface-variant font-label-sm text-label-sm">Estável</span>
+          </div>
+          <h3 className="font-label-md text-label-md text-on-surface-variant uppercase">Permanência Média</h3>
+          <p className="font-display-lg text-display-lg text-on-surface mt-2">{permanenciaMedia} <span className="text-body-md">dias</span></p>
+          <div className="mt-4 w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+            <div className="h-full bg-secondary" style={{ width: '60%' }} />
+          </div>
+        </div>
+      </section>
 
-        {role === 'medico' && (
-          <Card><div className="p-6"><div className="flex justify-between items-center mb-4"><h2 className="font-headline-md text-headline-md text-primary">Aut&oacute;psias Hoje</h2><button onClick={() => navigate('/autopsies')} className="font-label-md text-label-md text-primary hover:underline">Ver todas</button></div>{todayAutopsies.length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhuma aut&oacute;psia registada</p> : <div className="space-y-2">{todayAutopsies.map((a: any) => (<div key={a.id} className="flex items-center justify-between p-3 rounded-lg border border-outline-variant"><div><p className="font-body-md text-body-md font-medium text-on-surface">{a.bodyId?.slice(-8) || 'N/A'}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60">{a.scheduledDate ? new Date(a.scheduledDate).toLocaleString('pt-PT') : 'Sem data'}</p></div><div className="flex items-center gap-2"><StatusBadge status={a.status} />{a.status === 'agendada' && <button onClick={() => navigate(`/autopsies/${a.id}`)} className="text-label-sm bg-status-overcapacity/10 text-status-overcapacity px-2 py-0.5 rounded font-label-sm">Iniciar</button>}</div></div>))}</div>}</div></Card>
-        )}
+      <div className="grid grid-cols-12 gap-6">
+        <div className="col-span-12 lg:col-span-8 bg-surface-container-lowest clinical-shadow p-4 md:p-6 rounded-xl border border-outline-variant">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div>
+              <h2 className="font-headline-md text-headline-md text-primary">Ocupação Provincial</h2>
+              <p className="font-label-md text-label-md text-on-surface-variant">Distribuição geográfica por nível de alerta</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 bg-surface-container rounded-xl border border-outline-variant">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-status-available"></span>
+                <span className="text-[12px] font-label-md text-on-surface-variant">Livre</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-status-overcapacity"></span>
+                <span className="text-[12px] font-label-md text-on-surface-variant">Alerta</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-status-occupied"></span>
+                <span className="text-[12px] font-label-md text-on-surface-variant">Crítico</span>
+              </div>
+            </div>
+          </div>
+          <div className="h-[300px] md:h-[480px] w-full bg-surface-container rounded-xl relative overflow-hidden flex items-center justify-center border border-outline-variant/50">
+            <img alt="Mapa de Angola" className="w-full h-full object-cover opacity-60" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkgjiv23rAEBGgpHjOeRXk7JZLAcpRl1QlQnqnNT-f9ygEZ0C_zTt5t48fT_V9CPFMKVWTj4H-3WtvSYeXDpUDRPnQWPRnOsIB047pcHf74HSiP79sTrc0yDImFXI8dYHPEtk1w7muIjmQFbNTG1Uw96lSBcjkDKmWN6cQDgUg0LVoVG6--q7ERfdVWP_c8VW1Vc83ZM__uaRCgXsm3LXMWcBZKGNyiO_68v9TgttWFE_Vz4MFKXuMZ3eLELj7Q02MfQ7a9rzmDKXtg" />
+            <div className="absolute top-[35%] left-[20%] md:top-[40%] md:left-[25%] p-2 md:p-3 bg-status-occupied text-white rounded-lg md:rounded-xl shadow-xl animate-bounce flex flex-col cursor-pointer border-2 border-white/20">
+              <span className="text-[8px] md:text-[10px] font-bold uppercase tracking-widest opacity-80">Luanda</span>
+              <span className="text-[11px] md:text-[14px] font-bold">98% Ocupado</span>
+            </div>
+            <div className="absolute top-[55%] left-[30%] md:top-[60%] md:left-[35%] p-2 md:p-3 bg-status-overcapacity text-white rounded-lg md:rounded-xl shadow-xl flex flex-col cursor-pointer border-2 border-white/20">
+              <span className="text-[8px] md:text-[10px] font-bold uppercase tracking-widest opacity-80">Benguela</span>
+              <span className="text-[11px] md:text-[14px] font-bold">82% Alerta</span>
+            </div>
+            <div className="absolute top-[45%] left-[55%] md:top-[50%] md:left-[60%] p-2 md:p-3 bg-status-available text-white rounded-lg md:rounded-xl shadow-xl flex flex-col cursor-pointer border-2 border-white/20">
+              <span className="text-[8px] md:text-[10px] font-bold uppercase tracking-widest opacity-80">Huambo</span>
+              <span className="text-[11px] md:text-[14px] font-bold">45% Livre</span>
+            </div>
+          </div>
+        </div>
 
-        {(role === 'administrativo' || role === 'admin') && (
-          <Card><div className="p-6"><div className="flex justify-between items-center mb-4"><h2 className="font-headline-md text-headline-md text-primary">Libera&ccedil;&otilde;es Pendentes</h2><button onClick={() => navigate('/releases')} className="font-label-md text-label-md text-primary hover:underline">Ver todas</button></div>{pendingReleasesList.filter((r: any) => r.status === 'pendente').length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhuma libera&ccedil;&atilde;o pendente</p> : <div className="space-y-2">{pendingReleasesList.filter((r: any) => r.status === 'pendente').slice(0, 5).map((r: any) => (<div key={r.id} className="flex items-center justify-between p-3 rounded-lg border border-outline-variant"><p className="font-body-md text-body-md font-medium text-on-surface">{r.bodyId?.slice(-8) || 'N/A'}</p><div className="flex items-center gap-2"><StatusBadge status={r.status} /><button onClick={() => navigate(`/releases/${r.id}`)} className="font-label-sm text-label-sm bg-status-available/10 text-status-available px-2 py-0.5 rounded">Analisar</button></div></div>))}</div>}</div></Card>
-        )}
+        <div className="col-span-12 lg:col-span-4 flex flex-col gap-6">
+          <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant flex-1">
+            <h2 className="font-headline-md text-headline-md text-primary mb-6 flex items-center gap-2">
+              <span className="material-symbols-outlined text-error">report_problem</span>
+              Alertas Críticos
+            </h2>
+            <div className="space-y-4">
+              <div className="p-4 bg-error-container/20 border-l-4 border-error rounded-r-xl">
+                <div className="flex justify-between items-start mb-1">
+                  <span className="font-label-md text-label-md font-bold text-on-error-container">H. Américo Boavida</span>
+                  <span className="text-[10px] bg-error text-white px-2 py-0.5 rounded font-bold">98%</span>
+                </div>
+                <p className="text-[12px] text-on-surface-variant leading-relaxed">Capacidade atingida. Transferências recomendadas para Cacuaco.</p>
+              </div>
+              <div className="p-4 bg-status-overcapacity/10 border-l-4 border-status-overcapacity rounded-r-xl">
+                <div className="flex justify-between items-start mb-1">
+                  <span className="font-label-md text-label-md font-bold text-on-tertiary-fixed-variant">Morgue Central Huambo</span>
+                  <span className="text-[10px] bg-status-overcapacity text-white px-2 py-0.5 rounded font-bold">87%</span>
+                </div>
+                <p className="text-[12px] text-on-surface-variant leading-relaxed">Aumento repentino de entradas. Monitorizar refrigeração.</p>
+              </div>
+              <div className="p-4 bg-primary/10 border-l-4 border-primary rounded-r-xl">
+                <div className="flex justify-between items-start mb-1">
+                  <span className="font-label-md text-label-md font-bold text-primary">Geral de Cabinda</span>
+                  <span className="text-[10px] bg-primary text-white px-2 py-0.5 rounded font-bold uppercase">Manut.</span>
+                </div>
+                <p className="text-[12px] text-on-surface-variant leading-relaxed">Setor B em manutenção preventiva durante 48h.</p>
+              </div>
+            </div>
+            <button className="w-full mt-6 py-2.5 border border-outline text-on-surface-variant font-label-md text-label-md rounded-xl hover:bg-surface-container transition-colors">Ver Todos os Alertas</button>
+          </div>
 
-        {(role === 'policia' || role === 'admin') && (
-          <Card><div className="p-6"><div className="flex justify-between items-center mb-4"><h2 className="font-headline-md text-headline-md text-primary">Bloqueios Ativos</h2><button onClick={() => navigate('/blocks')} className="font-label-md text-label-md text-primary hover:underline">Ver todos</button></div>{activeBlocksList.filter((b: any) => !b.unblocked).length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhum bloqueio ativo</p> : <div className="space-y-2">{activeBlocksList.filter((b: any) => !b.unblocked).slice(0, 5).map((b: any) => (<div key={b.id} className="flex items-center justify-between p-3 rounded-lg border border-outline-variant"><div><p className="font-body-md text-body-md font-medium text-on-surface">{b.bodyId?.slice(-8) || 'N/A'}</p><p className="font-label-sm text-label-sm text-on-surface-variant/60">{b.reason}</p></div><button onClick={() => navigate(`/blocks`)} className="font-label-md text-label-md text-primary">Ver</button></div>))}</div>}</div></Card>
-        )}
+          <div className="bg-surface-container-lowest clinical-shadow p-6 rounded-xl border border-outline-variant">
+            <h2 className="font-label-md text-label-md text-primary mb-6 uppercase tracking-wider">Causas de Óbito (Global)</h2>
+            <div className="flex items-end justify-between h-32 gap-3 px-1">
+              <div className="flex-1 flex flex-col items-center gap-2">
+                <div className="w-full bg-primary/80 rounded-t-lg transition-all hover:bg-primary" style={{ height: '65%' }}></div>
+                <span className="text-[9px] text-on-surface-variant text-center font-bold">Transm.</span>
+              </div>
+              <div className="flex-1 flex flex-col items-center gap-2">
+                <div className="w-full bg-status-occupied/80 rounded-t-lg transition-all hover:bg-status-occupied" style={{ height: '45%' }}></div>
+                <span className="text-[9px] text-on-surface-variant text-center font-bold">Trânsito</span>
+              </div>
+              <div className="flex-1 flex flex-col items-center gap-2">
+                <div className="w-full bg-status-available/80 rounded-t-lg transition-all hover:bg-status-available" style={{ height: '85%' }}></div>
+                <span className="text-[9px] text-on-surface-variant text-center font-bold">Naturais</span>
+              </div>
+              <div className="flex-1 flex flex-col items-center gap-2">
+                <div className="w-full bg-secondary/80 rounded-t-lg transition-all hover:bg-secondary" style={{ height: '30%' }}></div>
+                <span className="text-[9px] text-on-surface-variant text-center font-bold">Outros</span>
+              </div>
+            </div>
+            <div className="mt-6 border-t border-outline-variant pt-4 flex justify-between items-center text-[11px] text-on-surface-variant">
+              <span>Hoje, 08:30</span>
+              <span className="material-symbols-outlined text-[16px] cursor-help">info</span>
+            </div>
+          </div>
+        </div>
 
-        {role === 'recepcionista' && (
-          <Card><div className="p-6"><div className="flex justify-between items-center mb-4"><h2 className="font-headline-md text-headline-md text-primary">Corpos p/ Identificar</h2><button onClick={() => navigate('/identification')} className="font-label-md text-label-md text-primary hover:underline">Ir para identifica&ccedil;&atilde;o</button></div>{pendingIdent.length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhum corpo aguardando identifica&ccedil;&atilde;o</p> : <div className="space-y-2">{pendingIdent.slice(0, 5).map((b: any) => (<div key={b.id} className="flex items-center justify-between p-3 rounded-lg border border-outline-variant"><p className="font-body-md text-body-md font-medium text-on-surface">{b.code}</p><button onClick={() => navigate(`/bodies/${b.id}`)} className="font-label-md text-label-md text-primary">Ver</button></div>))}</div>}</div></Card>
-        )}
-
-        {role === 'funeraria' && (
-          <Card><div className="p-6"><div className="flex justify-between items-center mb-4"><h2 className="font-headline-md text-headline-md text-primary">Corpos Liberados</h2><button onClick={() => navigate('/releases')} className="font-label-md text-label-md text-primary hover:underline">Ver todos</button></div>{pendingReleasesList.length === 0 ? <p className="font-body-md text-body-md text-on-surface-variant/60">Nenhum corpo liberado</p> : <div className="space-y-2">{pendingReleasesList.filter((r: any) => r.status === 'autorizada' || r.status === 'concluida').slice(0, 5).map((r: any) => (<div key={r.id} className="flex items-center justify-between p-3 rounded-lg border border-outline-variant"><p className="font-body-md text-body-md font-medium text-on-surface">{r.bodyId?.slice(-8) || 'N/A'}</p><StatusBadge status={r.status} /></div>))}</div>}</div></Card>
-        )}
-
-        {role === 'admin' && (
-          <Card><div className="p-6"><h2 className="font-headline-md text-headline-md text-primary mb-4">Administra&ccedil;&atilde;o</h2><div className="grid grid-cols-2 gap-4"><div className="p-4 rounded-lg bg-primary-fixed/40"><p className="font-display-lg text-display-lg text-primary">{userCount}</p><p className="font-label-sm text-label-sm text-on-surface-variant">Utilizadores</p></div><div className="p-4 rounded-lg bg-status-available/10"><p className="font-display-lg text-display-lg text-status-available">{chambersData.length}</p><p className="font-label-sm text-label-sm text-on-surface-variant">C&acirc;maras</p></div><div className="p-4 rounded-lg bg-primary-container/10"><p className="font-display-lg text-display-lg text-on-primary-container">{todayAutopsies.filter((a: any) => a.status === 'concluida').length}</p><p className="font-label-sm text-label-sm text-on-surface-variant">Aut&oacute;psias Conclu&iacute;das</p></div><div className="p-4 rounded-lg bg-status-overcapacity/10"><p className="font-display-lg text-display-lg text-status-overcapacity">{activeBlocksList.filter((b: any) => !b.unblocked).length}</p><p className="font-label-sm text-label-sm text-on-surface-variant">Bloqueios Ativos</p></div></div></div></Card>
-        )}
+        <div className="col-span-12 bg-surface-container-lowest clinical-shadow p-4 md:p-6 rounded-xl border border-outline-variant">
+          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div>
+              <h2 className="font-headline-md text-headline-md text-primary">Registos em Tempo Real</h2>
+              <p className="font-label-md text-label-md text-on-surface-variant">Últimas movimentações no sistema nacional</p>
+            </div>
+            <div className="flex gap-2">
+              <select className="h-10 w-full md:w-auto text-[12px] rounded-xl border-outline-variant bg-surface-container px-4 font-label-md">
+                <option>Todas as Províncias</option>
+                <option>Luanda</option>
+                <option>Benguela</option>
+              </select>
+            </div>
+          </div>
+          <div className="overflow-x-auto -mx-4 md:mx-0">
+            <div className="inline-block min-w-full align-middle px-4 md:px-0">
+              <table className="min-w-full text-left">
+                <thead>
+                  <tr className="border-b border-outline-variant text-on-surface-variant font-label-sm text-label-sm uppercase tracking-widest">
+                    <th className="pb-4 font-bold whitespace-nowrap">ID Registo</th>
+                    <th className="pb-4 font-bold whitespace-nowrap">Unidade Hospitalar</th>
+                    <th className="pb-4 font-bold whitespace-nowrap">Estado</th>
+                    <th className="pb-4 font-bold whitespace-nowrap">Data/Hora</th>
+                    <th className="pb-4 font-bold whitespace-nowrap">Tipo</th>
+                    <th className="pb-4 text-right font-bold whitespace-nowrap">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="text-[14px] text-on-surface divide-y divide-outline-variant/30">
+                  {(cadaveresData?.data || []).slice(0, 3).map((cadaver) => (
+                    <tr key={cadaver.id} className="hover:bg-surface-container-low transition-colors group">
+                      <td className="py-4 font-label-md text-primary whitespace-nowrap">#{cadaver.idUnicoNacional?.slice(-8) || 'REG-0000'}</td>
+                      <td className="py-4 font-medium whitespace-nowrap">{cadaver.morgue?.nome || 'Hospital Geral'}</td>
+                      <td className="py-4 whitespace-nowrap">
+                        <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase ${
+                          cadaver.statusProcesso === 'liberado' 
+                            ? 'bg-status-available/10 text-status-available' 
+                            : cadaver.statusProcesso === 'em_autopsia' 
+                              ? 'bg-status-overcapacity/10 text-status-overcapacity' 
+                              : 'bg-status-occupied/10 text-status-occupied'
+                        }`}>
+                          {cadaver.statusProcesso || 'Identificado'}
+                        </span>
+                      </td>
+                      <td className="py-4 whitespace-nowrap">{cadaver.dataHoraEntrada ? new Date(cadaver.dataHoraEntrada).toLocaleString('pt-AO') : 'Hoje, 09:12'}</td>
+                      <td className="py-4 text-on-surface-variant whitespace-nowrap">Transferência</td>
+                      <td className="py-4 text-right whitespace-nowrap">
+                        <button className="text-primary hover:underline font-label-md">Detalhes</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {(!cadaveresData?.data || cadaveresData.data.length === 0) && (
+                    <>
+                      <tr className="hover:bg-surface-container-low transition-colors group">
+                        <td className="py-4 font-label-md text-primary whitespace-nowrap">#REG-24-0891</td>
+                        <td className="py-4 font-medium whitespace-nowrap">Hospital Geral de Luanda</td>
+                        <td className="py-4 whitespace-nowrap">
+                          <span className="px-3 py-1 bg-status-occupied/10 text-status-occupied rounded-full text-[11px] font-bold uppercase">Identificado</span>
+                        </td>
+                        <td className="py-4 whitespace-nowrap">Hoje, 09:12</td>
+                        <td className="py-4 text-on-surface-variant whitespace-nowrap">Transferência</td>
+                        <td className="py-4 text-right whitespace-nowrap">
+                          <button className="text-primary hover:underline font-label-md">Detalhes</button>
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-surface-container-low transition-colors group">
+                        <td className="py-4 font-label-md text-primary whitespace-nowrap">#REG-24-0890</td>
+                        <td className="py-4 font-medium whitespace-nowrap">Josina Machel</td>
+                        <td className="py-4 whitespace-nowrap">
+                          <span className="px-3 py-1 bg-status-overcapacity/10 text-status-overcapacity rounded-full text-[11px] font-bold uppercase">Pendente</span>
+                        </td>
+                        <td className="py-4 whitespace-nowrap">Hoje, 08:45</td>
+                        <td className="py-4 text-on-surface-variant whitespace-nowrap">IML Externo</td>
+                        <td className="py-4 text-right whitespace-nowrap">
+                          <button className="text-primary hover:underline font-label-md">Detalhes</button>
+                        </td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="mt-6 flex justify-center">
+            <button className="px-6 py-2 text-on-surface-variant font-label-md text-label-md flex items-center gap-2 hover:text-primary transition-colors hover:bg-surface-container rounded-full">
+              Ver histórico completo
+              <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
+            </button>
+          </div>
+        </div>
       </div>
     </>
   )

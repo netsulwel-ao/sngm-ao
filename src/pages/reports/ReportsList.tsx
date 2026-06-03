@@ -52,23 +52,25 @@ export function ReportsList() {
   const fetchData = () => {
     setLoading(true); setError(null)
     Promise.all([
-      api.get('/cadaveres?limit=1').catch(() => ({ data: { total: 0 } })),
-      api.get('/camaras?limit=100').catch(() => ({ data: [] })),
-      api.get('/autopsias?limit=1').catch(() => ({ data: { total: 0 } })),
-      api.get('/morgue/blocks?limit=1').catch(() => ({ data: { total: 0 } })),
-      api.get('/guias-saida?limit=1').catch(() => ({ data: { total: 0 } })),
+      api.get('/cadaveres', { params: { limit: 1 } }).catch(() => ({ data: { pagination: { total: 0 } } })),
+      api.get('/camaras', { params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+      api.get('/autopsias', { params: { limit: 1 } }).catch(() => ({ data: { pagination: { total: 0 } } })),
+      api.get('/cadaveres', { params: { limit: 1, bloqueioJudicial: true } }).catch(() => ({ data: { pagination: { total: 0 } } })),
+      api.get('/guias-saida', { params: { limit: 1 } }).catch(() => ({ data: { pagination: { total: 0 } } })),
     ])
-      .then(([bodies, chambers, autopsies, blocks, releases]) => {
-        const chambersData = Array.isArray(chambers.data) ? chambers.data : []
-        const used = chambersData.reduce((acc, ch: any) => acc + (ch.positions || []).filter((p: any) => p.status === 'ocupado').length, 0)
-        const total = chambersData.reduce((acc, ch: any) => acc + (ch.positions || []).length, 0)
+      .then(([bodies, chambers, autopsies, blocked, releases]) => {
+        const chambersData = Array.isArray(chambers.data?.data) ? chambers.data.data : Array.isArray(chambers.data) ? chambers.data : []
+        const used = chambersData.reduce((acc, ch: { gavetas?: { status?: string; cadaveres?: unknown[] }[] }) => {
+          return acc + (ch.gavetas?.filter((g) => (g.cadaveres?.length ?? 0) > 0 || g.status === 'ocupada').length ?? 0)
+        }, 0)
+        const total = chambersData.reduce((acc, ch: { gavetas?: unknown[] }) => acc + (ch.gavetas?.length ?? 0), 0)
         setData({
-          totalBodies: bodies.data.total || 0,
+          totalBodies: bodies.data?.pagination?.total ?? 0,
           occupancyRate: total > 0 ? Math.round((used / total) * 100) : 0,
-          totalAutopsies: autopsies.data.total || 0,
-          totalBlocks: blocks.data.total || 0,
-          totalReleases: releases.data.total || 0,
-          bodiesLast30: bodies.data.total || 0,
+          totalAutopsies: autopsies.data?.pagination?.total ?? 0,
+          totalBlocks: blocked.data?.pagination?.total ?? 0,
+          totalReleases: releases.data?.pagination?.total ?? 0,
+          bodiesLast30: bodies.data?.pagination?.total ?? 0,
         })
       })
       .catch(() => setError('Erro de ligação ao servidor'))

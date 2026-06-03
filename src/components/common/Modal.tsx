@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from './Icon'
 
 interface ModalProps {
   open: boolean
@@ -19,7 +20,7 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
           <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
             <h2 className="font-headline-md text-headline-md text-primary">{title}</h2>
             <button onClick={onClose} className="text-outline hover:text-on-surface transition-colors p-1 rounded">
-              <span className="material-symbols-outlined">close</span>
+              <Icon name="close" />
             </button>
           </div>
         )}

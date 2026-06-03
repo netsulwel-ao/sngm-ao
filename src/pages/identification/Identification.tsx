@@ -108,7 +108,7 @@ export function Identification() {
     },
     { key: 'document', header: 'Documento', render: (b) => b.identification?.document || '-' },
     {
-      key: 'id', header: 'Ações', render: (b) => {
+      key: 'actions', header: 'Ações', render: (b) => {
         if (!canEdit) return null
         if (b.identification?.name) {
           return <button onClick={() => openEdit(b)} className="text-primary hover:text-primary/80 text-sm">Editar</button>

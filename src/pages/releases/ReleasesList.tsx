@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getReleases, createRelease, authorizeRelease, completeRelease } from '../../services/release.service'
 import { getBodies } from '../../services/body.service'
 import type { Release, Body } from '../../types'
@@ -15,6 +16,7 @@ import toast from 'react-hot-toast'
 import { Icon } from '../../components/common/Icon'
 
 export function ReleasesList() {
+  const [searchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const [data, setData] = useState<Release[]>([])
   const [bodies, setBodies] = useState<Body[]>([])
@@ -34,6 +36,11 @@ export function ReleasesList() {
       .finally(() => setLoading(false))
   }
 
+  useEffect(() => {
+    const acao = searchParams.get('acao')
+    if (acao === 'emitir') setShowCreate(true)
+  }, [searchParams])
+
   useEffect(() => { fetchData() }, [page])
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -51,7 +58,7 @@ export function ReleasesList() {
       setCreateForm({ bodyId: '', requesterName: '', requesterDocument: '', requesterRelationship: '' })
       toast.success('Solicitação criada')
       fetchData()
-    } catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
+    } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
 
   const handleAuthorize = async (id: string) => {
@@ -69,11 +76,11 @@ export function ReleasesList() {
 
   const columns: Column<Release>[] = [
     { key: 'id', header: 'ID', render: (r) => <span className="font-mono text-xs">{r.id.slice(-8)}</span> },
-    { key: 'bodyId', header: 'Corpo', render: (r) => bodies.find((b) => b.id === r.bodyId)?.code || r.bodyId.slice(-8) },
+    { key: 'bodyId', header: 'Corpo', render: (r) => bodies.find((b) => b.id === r.bodyId)?.code || r.bodyId?.slice(-8) || '-' },
     { key: 'requestedBy', header: 'Requerente', render: (r) => r.requestedBy?.name || '-' },
     { key: 'status', header: 'Estado', render: (r) => <StatusBadge status={r.status} /> },
-    { key: 'createdAt', header: 'Data', render: (r) => formatDate(r.createdAt) },
-    { key: 'id', header: 'Ações', render: (r) => (
+    { key: 'createdAt', header: 'Data', render: (r) => r.createdAt ? formatDate(r.createdAt) : '-' },
+    { key: 'actions', header: 'Ações', render: (r) => (
       <div className="flex gap-2">
         {r.status === 'pendente' && canAuthorize && (
           <button onClick={() => handleAuthorize(r.id)} className="text-green-600 hover:text-green-800 text-sm">Autorizar</button>

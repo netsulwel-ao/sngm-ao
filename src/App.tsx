@@ -38,14 +38,19 @@ export default function App() {
       <Route path="/" element={<AppLayout><Dashboard /></AppLayout>} />
       <Route path="/bodies" element={<AppLayout><BodiesList /></AppLayout>} />
       <Route path="/bodies/entry" element={<AppLayout><BodyEntry /></AppLayout>} />
+      <Route path="/bodies/busca" element={<Navigate to="/bodies?busca=1" replace />} />
       <Route path="/bodies/:id" element={<AppLayout><BodyDetails /></AppLayout>} />
       <Route path="/chambers" element={<AppLayout><ChambersList /></AppLayout>} />
       <Route path="/chambers/:id" element={<AppLayout><ChamberDetails /></AppLayout>} />
       <Route path="/autopsies" element={<AppLayout><AutopsiesList /></AppLayout>} />
+      <Route path="/autopsies/agenda" element={<Navigate to="/autopsies?view=agenda" replace />} />
+      <Route path="/autopsies/agendar" element={<Navigate to="/autopsies?acao=agendar" replace />} />
       <Route path="/autopsies/:id" element={<AppLayout><AutopsyDetails /></AppLayout>} />
       <Route path="/blocks" element={<AppLayout><BlocksList /></AppLayout>} />
       <Route path="/blocks/create" element={<AppLayout><BlockCreate /></AppLayout>} />
       <Route path="/releases" element={<AppLayout><ReleasesList /></AppLayout>} />
+      <Route path="/releases/verificar" element={<Navigate to="/releases?acao=verificar" replace />} />
+      <Route path="/releases/emitir" element={<Navigate to="/releases?acao=emitir" replace />} />
       <Route path="/releases/:id" element={<AppLayout><ReleaseDetails /></AppLayout>} />
       <Route path="/identification" element={<AppLayout><Identification /></AppLayout>} />
       <Route path="/reports" element={<AppLayout><ReportsList /></AppLayout>} />

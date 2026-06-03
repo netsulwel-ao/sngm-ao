@@ -1,6 +1,6 @@
 import type { UserRole } from '../types'
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+export const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrador',
   recepcionista: 'Recepcionista',
   tecnico: 'Técnico',
@@ -9,9 +9,17 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   financeiro: 'Financeiro',
   policia: 'Polícia',
   funeraria: 'Funerária',
+  admin_nacional: 'Administrador Nacional',
+  auditor: 'Auditor Nacional',
+  gestor_minsa: 'Gestor MINSA',
+  gestor_provincial: 'Gestor Provincial',
+  agente_sic: 'Agente SIC',
+  magistrado: 'Magistrado/Procurador',
 }
 
-export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+type MenuRole = Extract<UserRole, 'admin' | 'recepcionista' | 'tecnico' | 'medico' | 'administrativo' | 'financeiro' | 'policia' | 'funeraria'>
+
+export const ROLE_PERMISSIONS: Record<MenuRole, string[]> = {
   admin: ['dashboard', 'bodies', 'chambers', 'autopsies', 'blocks', 'releases', 'reports', 'admin'],
   recepcionista: ['dashboard', 'bodies:view', 'bodies:create', 'identification'],
   tecnico: ['dashboard', 'bodies:view', 'chambers', 'identification'],
@@ -22,7 +30,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   funeraria: ['dashboard', 'releases:view'],
 }
 
-export const ROLE_MENU: Record<UserRole, { label: string; icon: string; path: string; permission?: string }[]> = {
+export const ROLE_MENU: Record<MenuRole, { label: string; icon: string; path: string; permission?: string }[]> = {
   admin: [
     { label: 'Dashboard', icon: 'dashboard', path: '/' },
     { label: 'Corpos', icon: 'inventory_2', path: '/bodies' },

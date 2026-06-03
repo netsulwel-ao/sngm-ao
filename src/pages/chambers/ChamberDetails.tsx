@@ -11,6 +11,7 @@ import { StatusBadge } from '../../components/common/StatusBadge'
 import { Icon } from '../../components/common/Icon'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import toast from 'react-hot-toast'
+import { isReservedSegment, RESERVED_CHAMBER_IDS } from '../../utils/routePaths'
 
 export function ChamberDetails() {
   const { id } = useParams<{ id: string }>()
@@ -35,7 +36,13 @@ export function ChamberDetails() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { fetchData() }, [id])
+  useEffect(() => {
+    if (isReservedSegment(id, RESERVED_CHAMBER_IDS)) {
+      navigate('/chambers', { replace: true })
+      return
+    }
+    fetchData()
+  }, [id])
 
   const handleAllocate = async (e: React.FormEvent) => {
     e.preventDefault()
