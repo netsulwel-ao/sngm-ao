@@ -18,7 +18,9 @@ export interface User {
   id: string
   nome: string
   email: string
-  perfil: string // Recepcionista, Técnico de Morgue, Médico Legista, Administrador Local, Auditor Nacional, Gestor MINSA, Gestor Provincial, Agente SIC, Administrador Nacional, Magistrado/Procurador
+  perfil: string
+  permissoes: string[]
+  roleId?: string
   morgueId?: string
   provinciaId?: string
   telefone?: string
@@ -354,4 +356,10 @@ export interface LoginResponse {
   token: string
   user: User
   mfaRequired?: boolean
+}
+
+export interface OcupacaoProvincial {
+  provinciaId: string
+  ocupacao: number
+  capacidade: number
 }

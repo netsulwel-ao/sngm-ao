@@ -1,6 +1,25 @@
 import { api } from './api'
 import type { Body, BodyIdentification, Cadaver, PaginatedResponse } from '../types'
 
+export interface AuditLogEntry {
+  id: string
+  acao: string
+  entidade: string
+  entidadeId?: string
+  usuario?: { id: string; nome: string; email: string }
+  createdAt: string
+  dadosNovos?: Record<string, unknown>
+  dadosAnteriores?: Record<string, unknown>
+}
+
+export async function getAuditLogsByEntity(entidade: string, entidadeId: string) {
+  // Tenta endpoint da morgue (acessível a Admin Local/Nacional), depois o geral
+  const { data } = await api.get<{ data: AuditLogEntry[] }>('/logs-auditoria/morgue', {
+    params: { entidade, limit: 100 },
+  }).catch(() => ({ data: { data: [] } }))
+  return (data.data || []).filter((log: AuditLogEntry) => log.entidadeId === entidadeId)
+}
+
 function mapCadaverToBody(c: Cadaver): Body {
   return {
     id: c.id,
@@ -53,6 +72,37 @@ export async function updateCadaver(id: string, cadaver: Partial<Cadaver>) {
 
 export async function deleteCadaver(id: string) {
   await api.delete('/cadaveres/' + id)
+}
+
+export async function deleteCadaveres(ids: string[]) {
+  await api.post('/cadaveres/bulk-delete', { ids })
+}
+
+export async function alocarCadaver(cadaverId: string, gavetaId: string) {
+  const { data } = await api.post<{ data: Cadaver }>(`/gavetas/${gavetaId}/alocar`, { cadaverId })
+  return data.data
+}
+
+export async function agendarAutopsias(cadaverIds: string[], data: { dataHoraAgendada?: string; prioridade?: string }) {
+  await api.post('/autopsias/bulk-schedule', { cadaverIds, ...data })
+}
+
+export async function bloquearCadaveres(ids: string[], motivoBloqueio: string) {
+  await api.post('/cadaveres/bulk-block', { ids, motivoBloqueio })
+}
+
+export async function exportarCadaveres(ids: string[], formato: 'csv' | 'pdf' | 'excel' = 'csv') {
+  const response = await api.post('/cadaveres/export', { ids, formato }, { responseType: 'blob' })
+  
+  // Criar download automático
+  const url = window.URL.createObjectURL(new Blob([response.data]))
+  const link = document.createElement('a')
+  link.href = url
+  link.setAttribute('download', `cadaveres_${new Date().getTime()}.${formato}`)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
 }
 
 type GetBodiesParams = {

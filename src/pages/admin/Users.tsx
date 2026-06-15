@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { getUsers, createUser, updateUser, toggleUserStatus, resetPassword, deleteUser } from '../../services/user.service'
+import { api } from '../../services/api'
+import { useAuthStore } from '../../store/authStore'
 import type { User } from '../../types'
 import { Card } from '../../components/common/Card'
 import { Table, type Column } from '../../components/common/Table'
@@ -14,6 +16,8 @@ import toast from 'react-hot-toast'
 import { Icon } from '../../components/common/Icon'
 
 export function Users() {
+  console.log('👥 [USERS PAGE] Componente montado')
+  const currentUser = useAuthStore((s) => s.user)
   const [data, setData] = useState<User[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -21,25 +25,38 @@ export function Users() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
-  const [form, setForm] = useState({ username: '', password: '', fullName: '', email: '', role: 'admin' as string })
+  const [form, setForm] = useState({ username: '', password: '', fullName: '', email: '', role: 'admin' as string, morgueId: '' })
+  const [morgues, setMorgues] = useState<{ id: string; nome: string }[]>([])
   const [filterRole, setFilterRole] = useState('')
   const [filterActive, setFilterActive] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const [showPass, setShowPass] = useState<{ username: string; password: string } | null>(null)
 
   const fetchData = () => {
+    console.log('📥 [USERS PAGE] fetchData() iniciado', { page, filterRole, filterActive })
     setLoading(true)
     setError(null)
     const params: { page: number; limit: number; role?: string; active?: boolean } = { page, limit: 20 }
     if (filterRole) params.role = filterRole
     if (filterActive) params.active = filterActive === 'true'
+    console.log('📤 [USERS PAGE] Parâmetros da requisição:', params)
     getUsers(params)
-      .then((res) => { setData(res.data); setTotal(res.total) })
-      .catch((err) => setError(err.response?.data?.message || err.response?.data?.error || 'Erro de ligação ao servidor'))
-      .finally(() => setLoading(false))
+      .then((res) => {
+        console.log('✅ [USERS PAGE] Dados recebidos:', { total: res.total, count: res.data.length, data: res.data })
+        setData(res.data); setTotal(res.total)
+      })
+      .catch((err) => {
+        console.error('❌ [USERS PAGE] Erro ao carregar utilizadores:', err.response?.data || err.message)
+        setError(err.response?.data?.message || err.response?.data?.error || 'Erro de ligação ao servidor')
+      })
+      .finally(() => {
+        console.log('🏁 [USERS PAGE] fetchData() concluído')
+        setLoading(false)
+      })
   }
 
-  useEffect(() => { fetchData() }, [page, filterRole, filterActive])
+  useEffect(() => { console.log('🔄 [USERS PAGE] useEffect disparado', { page, filterRole, filterActive }); fetchData() }, [page, filterRole, filterActive])
+  useEffect(() => { api.get('/morgues').then(({ data }) => setMorgues(data.data ?? [])).catch(() => {}) }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -55,7 +72,7 @@ export function Users() {
       }
       setShowCreate(false)
       setEditId(null)
-      setForm({ username: '', password: '', fullName: '', email: '', role: 'admin' })
+      setForm({ username: '', password: '', fullName: '', email: '', role: 'admin', morgueId: '' })
       fetchData()
     } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
@@ -82,7 +99,7 @@ export function Users() {
   }
 
   const openEdit = (u: User) => {
-    setForm({ username: u.username ?? u.email, password: '', fullName: u.fullName ?? u.nome, email: u.email || '', role: u.role ?? u.perfil })
+    setForm({ username: u.username ?? u.email, password: '', fullName: u.fullName ?? u.nome, email: u.email || '', role: u.role ?? u.perfil, morgueId: '' })
     setEditId(u.id)
     setShowCreate(true)
   }
@@ -94,12 +111,12 @@ export function Users() {
   ]
 
   const columns: Column<User>[] = [
-    { key: 'username', header: 'Username', render: (u) => <span className="font-mono font-medium text-gray-900 dark:text-white">{u.username}</span> },
+    { key: 'username', header: 'Username', render: (u) => <span className="font-mono font-medium text-on-surface">{u.username}</span> },
     { key: 'fullName', header: 'Nome' },
     { key: 'email', header: 'Email', render: (u) => u.email || '-' },
     { key: 'role', header: 'Função', render: (u) => {
-      const colors: Record<string, string> = { admin: 'bg-red-100 text-red-800', medico: 'bg-blue-100 text-blue-800', tecnico: 'bg-amber-100 text-amber-800', recepcionista: 'bg-green-100 text-green-800', financeiro: 'bg-purple-100 text-purple-800', funeraria: 'bg-gray-100 text-gray-800', policia: 'bg-indigo-100 text-indigo-800', administrativo: 'bg-cyan-100 text-cyan-800' }
-      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[u.role ?? ''] || 'bg-gray-100 text-gray-800'}`}>{u.role ? ROLE_LABELS[u.role] : u.perfil}</span>
+      const colors: Record<string, string> = { admin: 'bg-red-100 text-red-800', medico: 'bg-blue-100 text-blue-800', tecnico: 'bg-amber-100 text-amber-800', recepcionista: 'bg-green-100 text-green-800', financeiro: 'bg-purple-100 text-purple-800', funeraria: 'bg-surface-container-high text-on-surface', policia: 'bg-indigo-100 text-indigo-800', administrativo: 'bg-cyan-100 text-cyan-800' }
+      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[u.role ?? ''] || 'bg-surface-container-high text-on-surface'}`}>{u.role ? ROLE_LABELS[u.role] : u.perfil}</span>
     }},
     { key: 'active', header: 'Estado', render: (u) => <StatusBadge status={u.active ? 'ativa' : 'inativa'} /> },
     { key: 'lastLogin', header: 'Último Login', render: (u) => u.lastLogin ? formatDate(u.lastLogin) : '-' },
@@ -121,10 +138,10 @@ export function Users() {
     <>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em]">Utilizadores</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Gestão de utilizadores da morgue</p>
+          <h1 className="text-on-surface text-4xl font-black leading-tight tracking-[-0.033em]">Utilizadores</h1>
+          <p className="text-on-surface-variant text-sm mt-1">Gestão de utilizadores da morgue</p>
         </div>
-        <button onClick={() => { setEditId(null); setForm({ username: '', password: '', fullName: '', email: '', role: 'admin' }); setShowCreate(true) }}
+        <button onClick={() => { setEditId(null); setForm({ username: '', password: '', fullName: '', email: '', role: 'admin', morgueId: '' }); setShowCreate(true) }}
           className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
           <Icon name="add" className="text-xl" />Novo Utilizador
         </button>
@@ -137,7 +154,7 @@ export function Users() {
               <Icon name={s.icon} className={`text-3xl ${s.color}`} />
               <div>
                 <p className="text-2xl font-bold">{s.value}</p>
-                <p className="text-xs text-gray-500">{s.label}</p>
+                <p className="text-xs text-on-surface-variant">{s.label}</p>
               </div>
             </div>
           </Card>
@@ -146,12 +163,12 @@ export function Users() {
 
       <div className="flex flex-wrap gap-3 mb-4">
         <select value={filterRole} onChange={(e) => { setFilterRole(e.target.value); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800">
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest">
           <option value="">Todos os cargos</option>
           {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select value={filterActive} onChange={(e) => { setFilterActive(e.target.value); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800">
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest">
           <option value="">Todos os estados</option>
           <option value="true">Ativos</option>
           <option value="false">Inativos</option>
@@ -160,7 +177,7 @@ export function Users() {
 
       <Card>
         {loading ? (
-          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />)}</div>
+          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-surface-container-high rounded" />)}</div>
         ) : data.length === 0 ? (
           <EmptyState icon="group" title="Nenhum utilizador encontrado" />
         ) : (
@@ -172,54 +189,64 @@ export function Users() {
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title={editId ? 'Editar Utilizador' : 'Criar Utilizador'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Username</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Username</label>
             <input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} disabled={!!editId}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 disabled:bg-gray-100 dark:disabled:bg-gray-700" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 disabled:bg-surface-container-high" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">{editId ? 'Nova Password (deixar vazio para manter)' : 'Password'}</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">{editId ? 'Nova Password (deixar vazio para manter)' : 'Password'}</label>
             <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required={!editId}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Nome Completo</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Nome Completo</label>
             <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Email</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Email</label>
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Função</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Função</label>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2">
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2">
               {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
+          {currentUser?.perfil === 'Administrador Nacional' && morgues.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-on-surface-variant mb-1">Morgue</label>
+              <select value={form.morgueId} onChange={(e) => setForm({ ...form, morgueId: e.target.value })}
+                className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2">
+                <option value="">Selecionar morgue</option>
+                {morgues.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+              </select>
+            </div>
+          )}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg">{editId ? 'Atualizar' : 'Criar'}</button>
           </div>
         </form>
       </Modal>
 
       <Modal open={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} title="Confirmar Exclusão">
-        <p className="text-gray-600 dark:text-gray-300 mb-6">Tem certeza que deseja excluir este utilizador? Esta ação não pode ser desfeita.</p>
+        <p className="text-on-surface-variant mb-6">Tem certeza que deseja excluir este utilizador? Esta ação não pode ser desfeita.</p>
         <div className="flex justify-end gap-3">
-          <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+          <button onClick={() => setDeleteConfirm(null)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
           <button onClick={() => deleteConfirm && handleDelete(deleteConfirm)} className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700">Excluir</button>
         </div>
       </Modal>
 
       <Modal open={!!showPass} onClose={() => setShowPass(null)} title="Senha Redefinida">
-        <p className="text-gray-600 dark:text-gray-300 mb-2">A senha do utilizador <strong>{showPass?.username}</strong> foi redefinida.</p>
-        <div className="bg-gray-100 dark:bg-gray-700 p-3 rounded-lg mb-4">
-          <p className="text-sm text-gray-500">Nova senha temporária:</p>
+        <p className="text-on-surface-variant mb-2">A senha do utilizador <strong>{showPass?.username}</strong> foi redefinida.</p>
+        <div className="bg-surface-container-high p-3 rounded-lg mb-4">
+          <p className="text-sm text-on-surface-variant">Nova senha temporária:</p>
           <p className="text-lg font-mono font-bold text-primary">{showPass?.password}</p>
         </div>
-        <p className="text-xs text-gray-400">O utilizador deve alterar a senha no próximo login.</p>
+        <p className="text-xs text-on-surface-variant">O utilizador deve alterar a senha no próximo login.</p>
         <div className="flex justify-end mt-4">
           <button onClick={() => setShowPass(null)} className="px-4 py-2 text-sm bg-primary text-white rounded-lg">Fechar</button>
         </div>
@@ -227,3 +254,4 @@ export function Users() {
     </>
   )
 }
+

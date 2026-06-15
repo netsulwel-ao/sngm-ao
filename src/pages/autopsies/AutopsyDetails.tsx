@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getAutopsyById, updateAutopsy, addAutopsyReport, addAutopsyAddendum } from '../../services/autopsy.service'
 import { isReservedSegment, RESERVED_AUTOPSY_IDS } from '../../utils/routePaths'
@@ -15,7 +15,7 @@ export function AutopsyDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
-  const isMedico = user?.role === 'medico' || user?.role === 'admin'
+  const isMedico = user?.perfil === 'Administrador Nacional' || user?.role === 'medico' || user?.role === 'admin'
 
   const [autopsy, setAutopsy] = useState<Autopsy | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -101,7 +101,7 @@ export function AutopsyDetails() {
   }
 
   if (error) return <ConnectionError message={error} onRetry={fetchData} />
-  if (loading || !autopsy) return <div className="animate-pulse space-y-6"><div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-64" /><div className="h-64 bg-gray-200 dark:bg-gray-700 rounded-xl" /></div>
+  if (loading || !autopsy) return <div className="animate-pulse space-y-6"><div className="h-8 bg-surface-container-high rounded w-64" /><div className="h-64 bg-surface-container-high rounded-xl" /></div>
 
   const report = autopsy.report
   const statusTransitions: Record<string, { next: string; label: string; color: string }[]> = {
@@ -122,11 +122,11 @@ export function AutopsyDetails() {
     <>
       <div className="flex flex-wrap justify-between items-start gap-3">
         <div>
-          <button onClick={() => navigate('/autopsies')} className="text-sm text-gray-500 hover:text-primary mb-2 flex items-center gap-1">
+          <button onClick={() => navigate('/autopsies')} className="text-sm text-on-surface-variant hover:text-primary mb-2 flex items-center gap-1">
             <Icon name="arrow_back" className="text-base" />Voltar
           </button>
-          <h1 className="text-gray-900 dark:text-white text-2xl font-bold">Autópsia</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm flex items-center gap-2 mt-1">
+          <h1 className="text-on-surface text-2xl font-bold">Autópsia</h1>
+          <p className="text-on-surface-variant text-sm flex items-center gap-2 mt-1">
             <StatusBadge status={autopsy.status} /> · {autopsy.scheduledDate ? new Date(autopsy.scheduledDate).toLocaleDateString('pt-PT') : 'Sem data'}
           </p>
         </div>
@@ -141,20 +141,20 @@ export function AutopsyDetails() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
-        <Card><div className="p-4"><p className="text-gray-500 text-xs uppercase tracking-wide">Corpo</p><p className="text-sm font-semibold mt-1 font-mono">{autopsy.bodyId?.slice(-8) || '-'}</p></div></Card>
-        <Card><div className="p-4"><p className="text-gray-500 text-xs uppercase tracking-wide">Estado</p><p className="mt-1"><StatusBadge status={autopsy.status} /></p></div></Card>
-        <Card><div className="p-4"><p className="text-gray-500 text-xs uppercase tracking-wide">Médico</p><p className="text-sm font-semibold mt-1">{autopsy.doctorId || '-'}</p></div></Card>
-        <Card><div className="p-4"><p className="text-gray-500 text-xs uppercase tracking-wide">Solicitante</p><p className="text-sm font-semibold mt-1">{autopsy.doctorId || '-'}</p></div></Card>
+        <Card><div className="p-4"><p className="text-on-surface-variant text-xs uppercase tracking-wide">Corpo</p><p className="text-sm font-semibold mt-1 font-mono">{autopsy.bodyId?.slice(-8) || '-'}</p></div></Card>
+        <Card><div className="p-4"><p className="text-on-surface-variant text-xs uppercase tracking-wide">Estado</p><p className="mt-1"><StatusBadge status={autopsy.status} /></p></div></Card>
+        <Card><div className="p-4"><p className="text-on-surface-variant text-xs uppercase tracking-wide">Médico</p><p className="text-sm font-semibold mt-1">{autopsy.doctorId || '-'}</p></div></Card>
+        <Card><div className="p-4"><p className="text-on-surface-variant text-xs uppercase tracking-wide">Solicitante</p><p className="text-sm font-semibold mt-1">{autopsy.doctorId || '-'}</p></div></Card>
       </div>
 
       <div className="space-y-4">
         {sections.map((sec) => (
           <Card key={sec.key}>
-            <div className={`p-5 ${sec.highlight ? 'border-l-4 border-red-400' : ''}`}>
+            <div className={`p-5 ${sec.highlight ? 'border-l-4 border-error' : ''}`}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <Icon name={sec.icon} className={`text-xl ${sec.highlight ? 'text-red-500' : 'text-primary'}`} />
-                  <h3 className="font-semibold text-gray-900 dark:text-white">{sec.title}</h3>
+                  <h3 className="font-semibold text-on-surface">{sec.title}</h3>
                 </div>
                 {isMedico && report && (
                   <button onClick={() => setEditField(editField === sec.key ? null : sec.key)}
@@ -166,14 +166,14 @@ export function AutopsyDetails() {
               {editField === sec.key ? (
                 <div className="space-y-3">
                   <textarea value={(editValues as any)[sec.key]} onChange={(e) => setEditValues({ ...editValues, [sec.key]: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm min-h-[100px]" />
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm min-h-[100px]" />
                   <div className="flex justify-end gap-2">
-                    <button onClick={() => { setEditField(null); fetchData() }} className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+                    <button onClick={() => { setEditField(null); fetchData() }} className="px-3 py-1.5 text-sm border border-outline-variant rounded-lg">Cancelar</button>
                     <button onClick={() => handleSaveField(sec.key)} className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary/90">Salvar</button>
                   </div>
                 </div>
               ) : (
-                <div className={`text-sm ${sec.highlight ? 'font-semibold text-gray-900 dark:text-white text-base' : 'text-gray-700 dark:text-gray-300'} whitespace-pre-wrap`}>
+                <div className={`text-sm ${sec.highlight ? 'font-semibold text-on-surface text-base' : 'text-on-surface'} whitespace-pre-wrap`}>
                   {sec.content}
                 </div>
               )}
@@ -188,25 +188,25 @@ export function AutopsyDetails() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Icon name="description" className="text-xl text-primary" />
-                <h3 className="font-semibold text-gray-900 dark:text-white">Relatório Médico</h3>
+                <h3 className="font-semibold text-on-surface">Relatório Médico</h3>
               </div>
             </div>
             {!report ? (
-              <div className="text-center py-6 text-gray-400">
+              <div className="text-center py-6 text-on-surface-variant">
                 <Icon name="description" className="text-4xl mb-2" />
                 <p>Nenhum relatório registado</p>
                 {isMedico && <p className="text-sm mt-1">Clique em "Criar Relatório" para adicionar</p>}
               </div>
             ) : (
               <div className="space-y-3">
-                <div><p className="text-xs text-gray-400 uppercase">Achados</p><p className="text-sm mt-1 whitespace-pre-wrap">{report.findings}</p></div>
+                <div><p className="text-xs text-on-surface-variant uppercase">Achados</p><p className="text-sm mt-1 whitespace-pre-wrap">{report.findings}</p></div>
                 {report.causeOfDeath && (
-                  <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
-                    <p className="text-xs text-red-500 uppercase font-medium">Causa da Morte</p>
-                    <p className="text-base font-semibold text-gray-900 dark:text-white mt-1">{report.causeOfDeath}</p>
+                  <div className="bg-error/10 dark:bg-error/20 border border-error dark:border-error rounded-lg p-3">
+                    <p className="text-xs text-error uppercase font-medium">Causa da Morte</p>
+                    <p className="text-base font-semibold text-on-surface mt-1">{report.causeOfDeath}</p>
                   </div>
                 )}
-                {report.observations && <div><p className="text-xs text-gray-400 uppercase">Observações</p><p className="text-sm mt-1 whitespace-pre-wrap">{report.observations}</p></div>}
+                {report.observations && <div><p className="text-xs text-on-surface-variant uppercase">Observações</p><p className="text-sm mt-1 whitespace-pre-wrap">{report.observations}</p></div>}
               </div>
             )}
           </div>
@@ -219,7 +219,7 @@ export function AutopsyDetails() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Icon name="note_add" className="text-xl text-primary" />
-                <h3 className="font-semibold text-gray-900 dark:text-white">Adendas ({report.addendums.length})</h3>
+                <h3 className="font-semibold text-on-surface">Adendas ({report.addendums.length})</h3>
               </div>
               {isMedico && (
                 <button onClick={() => setShowAddendum(true)} className="flex items-center gap-1 text-sm text-primary hover:underline">
@@ -229,9 +229,9 @@ export function AutopsyDetails() {
             </div>
             <div className="space-y-3">
               {report.addendums.map((ad, i) => (
-                <div key={i} className="border-l-4 border-primary pl-4 py-2 bg-gray-50 dark:bg-gray-800/50 rounded-r-lg">
-                  <p className="text-xs text-gray-400">{ad.addedAt ? new Date(ad.addedAt).toLocaleString('pt-PT') : ''} · {ad.addedBy || '-'}</p>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-wrap">{ad.content}</p>
+                <div key={i} className="border-l-4 border-primary pl-4 py-2 bg-surface-container-low rounded-r-lg">
+                  <p className="text-xs text-on-surface-variant">{ad.addedAt ? new Date(ad.addedAt).toLocaleString('pt-PT') : ''} · {ad.addedBy || '-'}</p>
+                  <p className="text-sm text-on-surface mt-1 whitespace-pre-wrap">{ad.content}</p>
                 </div>
               ))}
             </div>
@@ -250,11 +250,11 @@ export function AutopsyDetails() {
 
       <Modal open={showReport} onClose={() => setShowReport(false)} title="Criar Relatório Médico">
         <form onSubmit={handleReport} className="space-y-4">
-          <div><label className="block text-sm font-medium mb-1">Achados</label><textarea rows={4} value={reportForm.findings} onChange={(e) => setReportForm({ ...reportForm, findings: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Exame externo, interno, etc." /></div>
-          <div><label className="block text-sm font-medium mb-1">Causa da Morte</label><input value={reportForm.causeOfDeath} onChange={(e) => setReportForm({ ...reportForm, causeOfDeath: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Causa determinada" /></div>
-          <div><label className="block text-sm font-medium mb-1">Observações</label><textarea rows={3} value={reportForm.observations} onChange={(e) => setReportForm({ ...reportForm, observations: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Observações adicionais" /></div>
+          <div><label className="block text-sm font-medium mb-1">Achados</label><textarea rows={4} value={reportForm.findings} onChange={(e) => setReportForm({ ...reportForm, findings: e.target.value })} className="w-full rounded-lg border border-outline-variant px-3 py-2 text-sm" placeholder="Exame externo, interno, etc." /></div>
+          <div><label className="block text-sm font-medium mb-1">Causa da Morte</label><input value={reportForm.causeOfDeath} onChange={(e) => setReportForm({ ...reportForm, causeOfDeath: e.target.value })} className="w-full rounded-lg border border-outline-variant px-3 py-2 text-sm" placeholder="Causa determinada" /></div>
+          <div><label className="block text-sm font-medium mb-1">Observações</label><textarea rows={3} value={reportForm.observations} onChange={(e) => setReportForm({ ...reportForm, observations: e.target.value })} className="w-full rounded-lg border border-outline-variant px-3 py-2 text-sm" placeholder="Observações adicionais" /></div>
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={() => setShowReport(false)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+            <button type="button" onClick={() => setShowReport(false)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg">Salvar Relatório</button>
           </div>
         </form>
@@ -262,9 +262,9 @@ export function AutopsyDetails() {
 
       <Modal open={showAddendum} onClose={() => setShowAddendum(false)} title="Adicionar Adenda">
         <form onSubmit={handleAddendum} className="space-y-4">
-          <div><label className="block text-sm font-medium mb-1">Conteúdo *</label><textarea required rows={4} value={addendumContent} onChange={(e) => setAddendumContent(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Informação adicional ao relatório..." /></div>
+          <div><label className="block text-sm font-medium mb-1">Conteúdo *</label><textarea required rows={4} value={addendumContent} onChange={(e) => setAddendumContent(e.target.value)} className="w-full rounded-lg border border-outline-variant px-3 py-2 text-sm" placeholder="Informação adicional ao relatório..." /></div>
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={() => setShowAddendum(false)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+            <button type="button" onClick={() => setShowAddendum(false)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg">Adicionar</button>
           </div>
         </form>
@@ -272,3 +272,4 @@ export function AutopsyDetails() {
     </>
   )
 }
+

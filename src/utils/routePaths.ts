@@ -1,44 +1,68 @@
 /** Mapeia rotas legadas do menu para rotas React existentes (ordem: mais específico primeiro). */
 const PATH_REPLACEMENTS: [string, string][] = [
+  // ── CADÁVERES ──
   ['/cadaveres/novo', '/bodies/entry'],
   ['/cadaveres/busca', '/bodies?busca=1'],
-  ['/liberacao/verificar', '/releases?acao=verificar'],
-  ['/liberacao/emitir', '/releases?acao=emitir'],
+  ['/cadaveres/bloqueio', '/blocks'],
+
+  // ── CÂMARAS & GAVETAS ──
+  ['/gavetas/mapa', '/chambers?view=mapa'],
+  ['/gavetas/alocar', '/chambers?view=alocar'],
+  ['/gavetas/mover', '/chambers?view=mover'],
+  ['/camaras', '/chambers?view=painel'],
+  ['/gavetas', '/chambers'],
+  ['/temperaturas/registar', '/chambers?view=temperaturas'],
+  ['/temperaturas/historico', '/chambers?view=temperaturas'],
+  ['/temperaturas', '/chambers?view=temperaturas'],
+
+  // ── AUTÓPSIAS ──
   ['/autopsias/agenda', '/autopsies?view=agenda'],
   ['/autopsias/agendar', '/autopsies?acao=agendar'],
   ['/autopsias/nova', '/autopsies?acao=agendar'],
   ['/autopsias/realizar', '/autopsies?status=em_andamento'],
   ['/autopsias/minhas', '/autopsies?minhas=1'],
-  ['/gavetas/mapa', '/chambers'],
-  ['/gavetas/alocar', '/chambers'],
-  ['/gavetas/mover', '/chambers'],
-  ['/relatorios/estatisticas', '/reports'],
-  ['/relatorios/medicos', '/reports'],
-  ['/relatorios/causas', '/reports'],
-  ['/relatorios/entradas', '/reports'],
-  ['/relatorios/saidas', '/reports'],
-  ['/relatorios/ocupacao', '/reports'],
-  ['/relatorios/completo', '/reports'],
-  ['/logs/auditoria', '/admin/audit'],
-  ['/pertences/novo', '/bodies'],
-  ['/pertences/devolver', '/bodies'],
-  ['/pertences', '/bodies'],
-  ['/familiares/novo', '/bodies'],
-  ['/familiares', '/bodies'],
-  ['/temperaturas/registar', '/chambers'],
-  ['/temperaturas/historico', '/chambers'],
-  ['/temperaturas', '/chambers'],
-  ['/morgues/mapa', '/'],
-  ['/morgues', '/'],
-  ['/provincias', '/'],
-  ['/cadaveres', '/bodies'],
-  ['/camaras', '/chambers'],
-  ['/gavetas', '/chambers'],
   ['/autopsias', '/autopsies'],
+
+  // ── LIBERAÇÃO ──
+  ['/liberacao/verificar', '/releases?acao=verificar'],
+  ['/liberacao/emitir', '/releases?acao=emitir'],
+  ['/liberacao/guias', '/releases?view=guias'],
   ['/liberacao', '/releases'],
-  ['/relatorios', '/reports'],
+
+  // ── PERTENCES & FAMILIARES ──
+  ['/pertences/novo', '/bodies?view=pertences'],
+  ['/pertences/devolver', '/bodies?view=devolver'],
+  ['/pertences', '/bodies?view=pertences'],
+  ['/familiares/novo', '/bodies?view=familiares'],
+  ['/familiares', '/bodies?view=familiares'],
+
+  // ── PROVÍNCIAS ──
+  ['/provincias', '/'],
+
+  // ── UTILIZADORES ──
+  ['/usuarios/novo', '/admin?view=novo'],
+  ['/usuarios/bloqueados', '/admin?view=bloqueados'],
   ['/usuarios', '/admin'],
+
+  // ── RELATÓRIOS ──
+  ['/relatorios/autopsia', '/reports?view=autopsia'],
+  ['/relatorios/estatisticas', '/reports?view=estatisticas'],
+  ['/relatorios/medicos', '/reports?view=medicos'],
+  ['/relatorios/causas', '/reports?view=causas'],
+  ['/relatorios/entradas', '/reports?view=entradas'],
+  ['/relatorios/saidas', '/reports?view=saidas'],
+  ['/relatorios/ocupacao', '/reports?view=ocupacao'],
+  ['/relatorios/completo', '/reports?view=completo'],
+  ['/relatorios/exportar', '/reports?view=exportar'],
+  ['/relatorios', '/reports'],
+
+  // ── AUDITORIA & ADMIN ──
+  ['/logs/auditoria', '/admin/audit'],
+  ['/administracao/roles', '/admin?view=roles'],
   ['/configuracoes', '/admin/settings'],
+
+  // ── CADÁVERES (geral) ──
+  ['/cadaveres', '/bodies'],
 ]
 
 export const RESERVED_BODY_IDS = new Set(['busca', 'entry', 'edit', 'novo'])

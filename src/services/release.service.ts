@@ -1,8 +1,45 @@
 import { api } from './api'
-import type { Release, PaginatedResponse } from '../types'
+import type { GuiaSaida, PaginatedResponse } from '../types'
 
-export async function getReleases(params?: { page?: number; limit?: number }) {
-  const { data } = await api.get<{ data: Release[]; pagination?: PaginatedResponse<Release>['pagination'] }>('/guias-saida', { params })
+// ====== TIPOS ======
+
+export interface VerificacaoLiberacao {
+  cadaverId: string
+  idUnicoNacional: string
+  nome?: string
+  statusProcesso: string
+  criterios: {
+    autopsiaRealizada: boolean
+    semBloqueioJudicial: boolean
+    familiarRegistado: boolean
+    pertencesDevolvidos: boolean
+  }
+  liberado: boolean
+  bloqueadoPor: string[]
+}
+
+export interface CreateGuiaSaidaPayload {
+  cadaverId: string
+  familiarId?: string
+  receptorNome: string
+  receptorBI?: string
+  receptorTelefone?: string
+  parentesco?: string
+  tipoDestino?: 'sepultamento' | 'cremacao' | 'translado'
+  localDestino?: string
+  funerariaResponsavel?: string
+  veiculoPlaca?: string
+  documentosEntregues?: string[]
+}
+
+// ====== ENDPOINTS ======
+
+export async function getGuiasSaida(params?: { page?: number; limit?: number }) {
+  const { data } = await api.get<{
+    success: boolean
+    data: GuiaSaida[]
+    pagination: PaginatedResponse<GuiaSaida>['pagination']
+  }>('/guias-saida', { params })
   return {
     data: data.data ?? [],
     total: data.pagination?.total ?? 0,
@@ -12,42 +49,29 @@ export async function getReleases(params?: { page?: number; limit?: number }) {
   }
 }
 
-export async function getReleaseById(id: string) {
-  const { data } = await api.get<{ data: Release & { cadaverId?: string } }>('/guias-saida/' + id)
-  const guia = data.data
-  return { ...guia, bodyId: guia.bodyId ?? guia.cadaverId }
+export async function getGuiaSaidaById(id: string) {
+  const { data } = await api.get<{ success: boolean; data: GuiaSaida }>('/guias-saida/' + id)
+  return ('data' in data ? (data as any).data : data) as GuiaSaida
 }
 
-export async function createRelease(release: Partial<Release> & {
-  bodyId?: string
-  requestedBy?: { name?: string; document?: string; relationship?: string; phone?: string }
-}) {
-  const { data } = await api.post<{ data: Release; message?: string }>('/guias-saida', {
-    cadaverId: release.bodyId ?? (release as { cadaverId?: string }).cadaverId,
-    requestedBy: release.requestedBy,
-    receptorNome: release.requestedBy?.name,
-    receptorBI: release.requestedBy?.document,
-    parentesco: release.requestedBy?.relationship,
-  })
-  return data.data ?? data
+export async function criarGuiaSaida(payload: CreateGuiaSaidaPayload) {
+  const { data } = await api.post<{ success: boolean; data: GuiaSaida; message?: string }>('/guias-saida', payload)
+  return ('data' in data ? (data as any).data : data) as GuiaSaida
 }
 
-export async function authorizeRelease(id: string) {
-  const { data } = await api.put('/guias-saida/' + id + '/authorize')
-  return data
+export async function verificarLiberacao(cadaverId: string) {
+  const { data } = await api.get<{ success: boolean; data: VerificacaoLiberacao }>('/guias-saida/verificar/' + cadaverId)
+  return ('data' in data ? (data as any).data : data) as VerificacaoLiberacao
 }
 
-export async function completeRelease(id: string) {
-  const { data } = await api.put('/guias-saida/' + id + '/complete')
-  return data
-}
+// ====== ALIASES (compatibilidade) ======
 
-export async function rejectRelease(id: string, reason: string) {
-  const { data } = await api.put('/guias-saida/' + id + '/reject', { reason })
-  return data
-}
+export const getReleases = getGuiasSaida
+export const getReleaseById = getGuiaSaidaById
+export const createRelease = criarGuiaSaida
 
-export async function cancelRelease(id: string) {
-  const { data } = await api.put('/guias-saida/' + id + '/cancel')
-  return data
-}
+// Endpoints que NÃO existem no backend (stubs para não quebrar imports)
+export async function authorizeRelease(_id: string) { throw new Error('Endpoint não disponível') }
+export async function completeRelease(_id: string) { throw new Error('Endpoint não disponível') }
+export async function rejectRelease(_id: string, _reason: string) { throw new Error('Endpoint não disponível') }
+export async function cancelRelease(_id: string) { throw new Error('Endpoint não disponível') }

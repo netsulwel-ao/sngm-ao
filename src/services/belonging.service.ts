@@ -1,6 +1,12 @@
 import { api } from './api'
 import type { Pertence } from '../types'
 
+export async function getAllPertences(params?: { devolvido?: boolean }) {
+  const query = params?.devolvido !== undefined ? `?devolvido=${params.devolvido}` : ''
+  const { data } = await api.get<{ data: Pertence[] }>(`/pertences${query}`)
+  return data.data
+}
+
 export async function getPertencesByCadaver(cadaverId: string) {
   const { data } = await api.get<{ data: Pertence[] }>('/pertences/cadaver/' + cadaverId)
   return data.data

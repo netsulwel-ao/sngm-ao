@@ -64,10 +64,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const { token: newToken, usuarioOriginal } = response.dados;
 
         setToken(newToken);
-        setUser(usuarioOriginal);
+        const userData: User = {
+          id: usuarioOriginal.id,
+          nome: usuarioOriginal.nome,
+          email: usuarioOriginal.email,
+          perfil: usuarioOriginal.perfil || '',
+          morgue: usuarioOriginal.morgue,
+          fotoPerfil: usuarioOriginal.fotoPerfil,
+        };
+        setUser(userData);
 
         localStorage.setItem('@SNGM:token', newToken);
-        localStorage.setItem('@SNGM:user', JSON.stringify(usuarioOriginal));
+        localStorage.setItem('@SNGM:user', JSON.stringify(userData));
       } else {
         throw new Error(response.mensagem || 'Erro ao fazer login');
       }

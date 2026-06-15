@@ -45,6 +45,7 @@ function mapUsuario(u: ApiUsuario): User {
     nome: u.nome,
     email: u.email,
     perfil: u.perfil,
+    permissoes: [],
     morgueId: u.morgueId,
     ativo: u.ativo,
     bloqueado: false,
@@ -53,13 +54,14 @@ function mapUsuario(u: ApiUsuario): User {
     updatedAt: u.updatedAt ?? u.createdAt,
     username: u.email,
     fullName: u.nome,
-    role: PERFIL_TO_ROLE[u.perfil] ?? (u.perfil.toLowerCase() as UserRole),
+    role: PERFIL_TO_ROLE[u.perfil] ?? (u.perfil?.toLowerCase() as UserRole) ?? 'admin',
     active: u.ativo,
     lastLogin: u.ultimoAcesso,
   }
 }
 
 export async function getUsers(params?: { page?: number; limit?: number; role?: string; active?: boolean }) {
+  console.log('🔵 [USER SERVICE] getUsers() iniciado')
   const apiParams: Record<string, unknown> = {
     page: params?.page,
     limit: params?.limit,
@@ -67,12 +69,23 @@ export async function getUsers(params?: { page?: number; limit?: number; role?: 
   if (params?.role) apiParams.perfil = ROLE_TO_PERFIL[params.role] ?? params.role
   if (params?.active !== undefined) apiParams.ativo = params.active
 
+  console.log('🌐 [USER SERVICE] Endpoint: GET /usuarios/morgue')
+  console.log('📦 [USER SERVICE] Parâmetros API:', apiParams)
+
   const { data } = await api.get<{ data: ApiUsuario[]; pagination?: { total: number; page: number; limit: number; totalPages: number } }>(
     '/usuarios/morgue',
     { params: apiParams },
   )
+
+  console.log('📥 [USER SERVICE] Resposta bruta da API:', data)
+  console.log('📋 [USER SERVICE] data.data é array?', Array.isArray(data.data), '| length:', data.data?.length)
+  console.log('📊 [USER SERVICE] Pagination:', data.pagination)
+
+  const mapped = (data.data ?? []).map(mapUsuario)
+  console.log('✅ [USER SERVICE] Utilizadores mapeados:', mapped.length)
+
   return {
-    data: (data.data ?? []).map(mapUsuario),
+    data: mapped,
     total: data.pagination?.total ?? 0,
     page: data.pagination?.page ?? 1,
     limit: data.pagination?.limit ?? 20,
@@ -88,6 +101,7 @@ export async function createUser(user: Partial<User> & { password: string; usern
     username: user.username,
     password: user.password,
     perfil: user.role ? ROLE_TO_PERFIL[user.role] ?? user.perfil : user.perfil,
+    morgueId: user.morgueId || undefined,
   })
   return mapUsuario(data.data)
 }

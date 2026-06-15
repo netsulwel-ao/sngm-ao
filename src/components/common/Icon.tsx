@@ -127,6 +127,12 @@ const iconMap: Record<string, string> = {
   plus: 'fa-solid fa-plus',
   check: 'fa-solid fa-check',
   audit: 'fa-solid fa-shield-halved',
+  menu_book: 'fa-solid fa-book',
+  location_city: 'fa-solid fa-city',
+  manage_accounts: 'fa-solid fa-users-gear',
+  bar_chart: 'fa-solid fa-chart-bar',
+  policy: 'fa-solid fa-gavel',
+  snowflake: 'fa-solid fa-snowflake',
 }
 
 interface IconProps {

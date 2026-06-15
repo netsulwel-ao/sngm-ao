@@ -4,11 +4,57 @@ import { login as apiLogin } from '../services/auth.service'
 
 const STORAGE_KEY = 'sgm-auth'
 
+/**
+ * Decodifica token JWT e extrai permissões
+ */
+export function decodeToken(token: string): { permissoes?: string[]; perfil?: string; exp?: number } {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Verifica se o token JWT está expirado
+ */
+function isTokenExpired(token: string): boolean {
+  const decoded = decodeToken(token);
+  if (!decoded.exp) return false; // Sem campo exp, assume válido
+  return decoded.exp * 1000 < Date.now();
+}
+
 function getStored(): { token: string; user: User } | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null;
+    
+    const data = JSON.parse(raw);
+    
+    // Verifica se o token existe e não está expirado
+    if (!data.token || isTokenExpired(data.token)) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    
+    // Extrai permissões do token se não estiver no user
+    if (data.token && (!data.user.permissoes || data.user.permissoes.length === 0)) {
+      const decoded = decodeToken(data.token);
+      data.user.permissoes = decoded.permissoes || ['*'];
+      data.user.perfil = decoded.perfil || data.user.perfil || '';
+    }
+    
+    return data;
   } catch {
+    localStorage.removeItem(STORAGE_KEY);
     return null
   }
 }
@@ -43,7 +89,15 @@ export const useAuthStore = create<AuthState>((set) => {
           throw new Error(res.mensagem || 'Erro ao iniciar sessao')
         }
 
-        const authData = { token: res.dados.token, user: res.dados.usuario }
+        // Extrai permissões do token
+        const decoded = decodeToken(res.dados.token);
+        const user = {
+          ...res.dados.usuario,
+          permissoes: decoded.permissoes || res.dados.usuario.permissoes || ['*'],
+          perfil: decoded.perfil || res.dados.usuario.perfil || (res.dados.usuario.role as any)?.nome || ''
+        };
+
+        const authData = { token: res.dados.token, user };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(authData))
         set({ ...authData, isAuthenticated: true, loading: false })
       } catch (err: any) {

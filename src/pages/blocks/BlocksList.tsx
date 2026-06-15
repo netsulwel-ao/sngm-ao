@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { getBlocks, createBlock, unblockBlock } from '../../services/block.service'
 import { getBodies } from '../../services/body.service'
 import type { Block, Body } from '../../types'
@@ -51,8 +51,8 @@ export function BlocksList() {
     catch (err: any) { toast.error(err.response?.data?.error || 'Erro') }
   }
 
-  const canCreate = user?.role === 'admin' || user?.role === 'policia'
-  const canUnblock = user?.role === 'admin' || user?.role === 'policia'
+  const canCreate = user?.perfil === 'Administrador Nacional' || user?.role === 'admin' || user?.role === 'policia'
+  const canUnblock = user?.perfil === 'Administrador Nacional' || user?.role === 'admin' || user?.role === 'policia'
 
   const columns: Column<Block>[] = [
     { key: 'id', header: 'ID', render: (b) => <span className="font-mono text-xs">{b.id.slice(-8)}</span> },
@@ -72,8 +72,8 @@ export function BlocksList() {
     <>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em]">Bloqueios</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">{total} registo(s)</p>
+          <h1 className="text-on-surface text-4xl font-black leading-tight tracking-[-0.033em]">Bloqueios</h1>
+          <p className="text-on-surface-variant text-sm mt-1">{total} registo(s)</p>
         </div>
         {canCreate && (
           <button onClick={() => setShowCreate(true)}
@@ -85,7 +85,7 @@ export function BlocksList() {
 
       <Card>
         {loading ? (
-          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />)}</div>
+          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-surface-container-high rounded" />)}</div>
         ) : data.length === 0 ? (
           <EmptyState icon="lock" title="Nenhum bloqueio encontrado" />
         ) : (
@@ -97,9 +97,9 @@ export function BlocksList() {
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Criar Bloqueio">
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Corpo</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Corpo</label>
             <select required value={createForm.bodyId} onChange={(e) => setCreateForm({ ...createForm, bodyId: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2">
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2">
               <option value="">Selecione</option>
               {bodies.filter((b) => b.status !== 'saiu').map((b) => (
                 <option key={b.id} value={b.id}>{b.code} - {b.identification?.name || 'Não identificado'}</option>
@@ -107,22 +107,22 @@ export function BlocksList() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Motivo</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Motivo</label>
             <textarea required value={createForm.reason} onChange={(e) => setCreateForm({ ...createForm, reason: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" rows={3} />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" rows={3} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Autoridade</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Autoridade</label>
             <input value={createForm.authority} onChange={(e) => setCreateForm({ ...createForm, authority: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Documento</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Documento</label>
             <input value={createForm.document} onChange={(e) => setCreateForm({ ...createForm, document: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg">Criar</button>
           </div>
         </form>
@@ -130,3 +130,4 @@ export function BlocksList() {
     </>
   )
 }
+

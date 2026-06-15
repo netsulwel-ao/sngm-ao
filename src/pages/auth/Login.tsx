@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { useAuthStore } from '../../store/authStore'
+import { useAuthStore, decodeToken } from '../../store/authStore'
 import { login as loginService } from '../../services/auth.service'
 
 export function Login() {
@@ -17,21 +17,46 @@ export function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    console.log('🔐 [LOGIN FORM] ========================================')
+    console.log('🌐 [PORTA] Sistema rodando em:', window.location.port)
+    console.log('🌐 [URL COMPLETA]:', window.location.href)
+    console.log('📧 [EMAIL]:', username)
+    console.log('🔑 [SENHA LENGTH]:', password.length, 'caracteres')
+    console.log('🔑 [SENHA]:', password)
+    console.log('🛡️ [MFA]:', showMFA ? 'Ativo' : 'Não ativo')
+    console.log('=======================================================')
+    
     setError(null)
     setLoading(true)
     try {
       const codigo = showMFA ? mfaCode.join('') : undefined
+      console.log('📤 [ENVIANDO] Credenciais para API...')
       const result = await loginService(username, password, codigo)
+      console.log('📥 [RESPOSTA]:', result)
+      
       if (result.sucesso && result.dados) {
-        setUser(result.dados.usuario)
+        console.log('✅ [SUCESSO] Login bem-sucedido!')
+        console.log('👤 [USUÁRIO]:', result.dados.usuario)
+        const decoded = decodeToken(result.dados.token)
+        const user = {
+          ...result.dados.usuario,
+          permissoes: decoded.permissoes || result.dados.usuario.permissoes || ['*'],
+          perfil: decoded.perfil || result.dados.usuario.perfil || ''
+        }
+        console.log('👤 [USER COM PERMISSÕES]:', user)
+        setUser(user)
         localStorage.setItem('sgm-auth', JSON.stringify({
           token: result.dados.token,
-          user: result.dados.usuario
+          user
         }))
       } else if (result.mfaObrigatorio) {
+        console.log('🔐 [MFA] MFA obrigatório - solicitando código')
         setShowMFA(true)
       }
     } catch (err: any) {
+      console.error('❌ [ERRO LOGIN]:', err)
+      console.error('❌ [ERRO MENSAGEM]:', err.message)
+      console.error('❌ [ERRO RESPONSE]:', err.response?.data)
       setError(err.message || 'Erro ao fazer login')
     } finally {
       setLoading(false)
@@ -81,7 +106,7 @@ export function Login() {
   return (
     <div className="bg-institutional min-h-screen flex flex-col font-body-md text-on-surface selection:bg-primary-fixed selection:text-on-primary overflow-x-hidden">
       <main className="flex-grow flex items-center justify-center p-4 sm:p-gutter relative z-10">
-        <div className="bg-white w-full max-w-[440px] rounded-xl shadow-2xl overflow-hidden border border-outline-variant/30 flex flex-col items-center mx-auto">
+        <div className="bg-surface-container-lowest w-full max-w-[440px] rounded-xl shadow-2xl overflow-hidden border border-outline-variant/30 flex flex-col items-center mx-auto">
           <div className="w-full pt-8 pb-6 sm:pt-12 sm:pb-8 flex flex-col items-center border-b border-outline-variant/10 px-6 text-center">
             <img alt="SNGM-AO Logo" className="h-24 sm:h-32 w-auto mb-4 sm:mb-6 object-contain" src="https://lh3.googleusercontent.com/aida/ADBb0ug27-ANcHf4q08Oyk8OdjERiqwI-d2xx6M382PoYTYoNEKumi9j6u5zILlS4GE8bKLXw_aA8ihsp7q9LtFBd0W7k5euYMPZnctTPFA4WmTC5r1AFjYgZW9uRZazt8AiAxOJu5kccIauhW9L79nVgo2aODPsWplhsXMDK1IU3W_DTsKACgHqh0ZlkyS7ekvcXyOxt38D3DA7jdCsxvz0g-KWYkRAVnizqiCAOmjHb-EsZcI_CXHf65sh_aVM" />
             <h1 className="font-headline-md text-headline-md sm:text-headline-lg text-primary tracking-tight">SNGM-AO</h1>

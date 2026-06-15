@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { getCadaveres } from '../../services/body.service'
+import { getCadaveres, deleteCadaver, alocarCadaver, exportarCadaveres, agendarAutopsias, bloquearCadaveres } from '../../services/body.service'
 import { getCamaras } from '../../services/chamber.service'
-import type { Cadaver, Camara } from '../../types'
+import { getAllPertences, devolverPertence } from '../../services/belonging.service'
+import { getAllFamiliares } from '../../services/familiar.service'
+import type { Cadaver, Camara, Pertence, Familiar } from '../../types'
 import { Card } from '../../components/common/Card'
 import { Table, type Column } from '../../components/common/Table'
 import { Pagination } from '../../components/common/Pagination'
@@ -14,6 +16,13 @@ import { Icon } from '../../components/common/Icon'
 import { useAuthStore } from '../../store/authStore'
 import { formatDate } from '../../utils/formatters'
 import toast from 'react-hot-toast'
+
+const BODY_TABS = [
+  { id: 'lista', label: 'Lista de Cadáveres', icon: 'clipboard_list' },
+  { id: 'pertences', label: 'Pertences', icon: 'inventory_2' },
+  { id: 'devolver', label: 'Devolver Pertences', icon: 'assignment_return' },
+  { id: 'familiares', label: 'Familiares', icon: 'family_restroom' },
+] as const
 
 export function BodiesList() {
   const user = useAuthStore((s) => s.user)
@@ -34,6 +43,7 @@ export function BodiesList() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [allocChambers, setAllocChambers] = useState<Camara[]>([])
   const [allocBodyId, setAllocBodyId] = useState<string | null>(null)
   const [allocChamberId, setAllocChamberId] = useState('')
@@ -43,6 +53,13 @@ export function BodiesList() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   const [exporting, setExporting] = useState(false)
+
+  const activeTab = searchParams.get('view') || 'lista'
+  const [pertences, setPertences] = useState<Pertence[]>([])
+  const [familiares, setFamiliares] = useState<Familiar[]>([])
+  const [loadingBelongings, setLoadingBelongings] = useState(false)
+  const [devolverId, setDevolverId] = useState<string | null>(null)
+  const [devolverForm, setDevolverForm] = useState({ receptorNome: '', receptorBI: '' })
 
   const fetchData = () => {
     setLoading(true); setError(null)
@@ -66,6 +83,23 @@ export function BodiesList() {
 
   useEffect(() => { fetchData() }, [page, status, origin, dateFrom, dateTo, gender, identified, sortKey, sortDir])
 
+  // Carregar pertences quando a tab muda
+  useEffect(() => {
+    if (activeTab === 'pertences' || activeTab === 'devolver') {
+      setLoadingBelongings(true)
+      getAllPertences(activeTab === 'devolver' ? { devolvido: false } : undefined)
+        .then(setPertences)
+        .catch(() => toast.error('Erro ao carregar pertences'))
+        .finally(() => setLoadingBelongings(false))
+    } else if (activeTab === 'familiares') {
+      setLoadingBelongings(true)
+      getAllFamiliares()
+        .then(setFamiliares)
+        .catch(() => toast.error('Erro ao carregar familiares'))
+        .finally(() => setLoadingBelongings(false))
+    }
+  }, [activeTab])
+
   const handleSearch = () => { setPage(1); fetchData() }
 
   const toggleSelect = (id: string) => {
@@ -86,15 +120,28 @@ export function BodiesList() {
 
   const handleBulkAction = async (action: string) => {
     if (selected.size === 0) return
-    if (action === 'export') {
-      setExporting(true)
-      setTimeout(() => { toast.success(`${selected.size} registos exportados (demo)`); setExporting(false) }, 1000)
-    } else if (action === 'schedule') {
-      toast.success(`${selected.size} autópsias agendadas (demo)`)
-    } else if (action === 'block') {
-      toast.success(`${selected.size} corpo(s) bloqueado(s) (demo)`)
+    const ids = Array.from(selected)
+    
+    try {
+      if (action === 'export') {
+        setExporting(true)
+        await exportarCadaveres(ids, 'csv')
+        toast.success(`${selected.size} registos exportados com sucesso`)
+      } else if (action === 'schedule') {
+        await agendarAutopsias(ids, { prioridade: 'normal' })
+        toast.success(`${selected.size} autópsias agendadas com sucesso`)
+        fetchData()
+      } else if (action === 'block') {
+        await bloquearCadaveres(ids, 'Bloqueio em lote via sistema')
+        toast.success(`${selected.size} corpo(s) bloqueado(s) com sucesso`)
+        fetchData()
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Erro ao executar ação')
+    } finally {
+      setExporting(false)
+      setSelected(new Set())
     }
-    setSelected(new Set())
   }
 
   const SortHeader = ({ label, sortKey: k }: { label: string; sortKey: string }) => (
@@ -108,19 +155,19 @@ export function BodiesList() {
     {
       key: 'select', header: (
         <input type="checkbox" checked={selected.size === data.length && data.length > 0}
-          onChange={toggleSelectAll} className="rounded border-gray-300 text-primary focus:ring-primary" />
+          onChange={toggleSelectAll} className="rounded border-outline-variant text-primary focus:ring-primary" />
       ), render: (b) => (
         <input type="checkbox" checked={selected.has(b.id)} onChange={() => toggleSelect(b.id)}
-          className="rounded border-gray-300 text-primary focus:ring-primary" />
+          className="rounded border-outline-variant text-primary focus:ring-primary" />
       ), className: 'w-10'
     },
-    { key: 'idUnicoNacional', header: <SortHeader label="Código" sortKey="idUnicoNacional" />, render: (b) => <span className="font-mono font-medium text-gray-900 dark:text-white">{b.idUnicoNacional}</span> },
-    { key: 'nome', header: <SortHeader label="Nome" sortKey="nome" />, render: (b) => b.nome || <span className="text-gray-400 italic">Não identificado</span> },
+    { key: 'idUnicoNacional', header: <SortHeader label="Código" sortKey="idUnicoNacional" />, render: (b) => <span className="font-mono font-medium text-on-surface">{b.idUnicoNacional}</span> },
+    { key: 'nome', header: <SortHeader label="Nome" sortKey="nome" />, render: (b) => b.nome || <span className="text-on-surface-variant italic">Não identificado</span> },
     { key: 'statusProcesso', header: <SortHeader label="Estado" sortKey="statusProcesso" />, render: (b) => <StatusBadge status={b.statusProcesso} /> },
     {
       key: 'gaveta', header: 'Posição', render: (b) => b.gaveta
         ? <span className="text-sm">{b.gaveta.camara?.numero}/{b.gaveta.numero}</span>
-        : <span className="text-gray-400 text-sm">-</span>
+        : <span className="text-on-surface-variant text-sm">-</span>
     },
     {
       key: 'permanencia', header: <SortHeader label="Permanência" sortKey="dataHoraEntrada" />, render: (b) => {
@@ -132,15 +179,15 @@ export function BodiesList() {
     },
     {
       key: 'bloqueioJudicial', header: 'Bloqueio', render: (b) => {
-        if (!b.bloqueioJudicial) return <span className="text-gray-400 text-sm">-</span>
+        if (!b.bloqueioJudicial) return <span className="text-on-surface-variant text-sm">-</span>
         return (
           <div className="relative group">
             <span className="inline-flex items-center gap-1 text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded cursor-default">
               <Icon name="block" className="text-sm" />Sim
             </span>
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-xs bg-gray-900 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none shadow-lg">
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-xs bg-on-surface text-surface-container-lowest rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none shadow-lg">
               Bloqueio judicial ativo
-              <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+              <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-on-surface" />
             </div>
           </div>
         )
@@ -149,45 +196,265 @@ export function BodiesList() {
     { key: 'proveniencia', header: <SortHeader label="Origem" sortKey="proveniencia" />, render: (b) => b.proveniencia || '-' },
     { key: 'dataHoraEntrada', header: <SortHeader label="Data Entrada" sortKey="dataHoraEntrada" />, render: (b) => formatDate(b.dataHoraEntrada || b.createdAt) },
     {
-      key: 'id', header: '', render: (b) => (
-        <div className="relative">
-          <button onClick={() => setOpenMenuId(openMenuId === b.id ? null : b.id)}
-            className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700">
-            <Icon name="more_vert" className="text-lg text-gray-500" />
-          </button>
-          {openMenuId === b.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} />
-              <div className="absolute right-0 top-8 z-20 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 min-w-[160px]">
-                <button onClick={() => { navigate(`/bodies/${b.id}`); setOpenMenuId(null) }}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
-                  <Icon name="visibility" className="text-base" />Ver Detalhes
+      key: 'actions', header: <span className="sr-only">Ações</span>, render: (b) => {
+        const canEdit = user?.perfil === 'Administrador Local' || user?.perfil === 'Administrador Nacional' || user?.perfil === 'Recepcionista'
+        const canAlloc = user?.perfil === 'Administrador Local' || user?.perfil === 'Administrador Nacional' || user?.perfil === 'Recepcionista' || user?.perfil === 'Técnico de Morgue'
+        const canDelete = user?.perfil === 'Administrador Local' || user?.perfil === 'Administrador Nacional'
+
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {/* Quick action: View */}
+            <button
+              onClick={() => navigate(`/bodies/${b.id}`)}
+              title="Ver Detalhes"
+              className="p-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-primary/10 transition-colors"
+            >
+              <Icon name="visibility" className="text-[20px]" />
+            </button>
+
+            {/* Quick action: Edit */}
+            {canEdit && (
+              <button
+                onClick={() => navigate(`/bodies/${b.id}/edit`)}
+                title="Editar"
+                className="p-2 rounded-lg text-on-surface-variant hover:text-blue-600 hover:bg-blue-600/10 transition-colors"
+              >
+                <Icon name="edit" className="text-[20px]" />
+              </button>
+            )}
+
+            {/* Quick action: Allocate */}
+            {canAlloc && !b.gavetaId && (
+              <button
+                onClick={async () => {
+                  setAllocBodyId(b.id)
+                  try { const res = await getCamaras({ limit: 100 }); if (Array.isArray(res)) setAllocChambers(res) } catch { toast.error('Erro ao carregar câmaras') }
+                  setAllocChamberId(''); setAllocPosition('')
+                }}
+                title="Alocar à Câmara"
+                className="p-2 rounded-lg text-on-surface-variant hover:text-cyan-600 hover:bg-cyan-600/10 transition-colors"
+              >
+                <Icon name="ac_unit" className="text-[20px]" />
+              </button>
+            )}
+
+            {/* More actions dropdown */}
+            {(canDelete || canAlloc) && (
+              <div className="relative">
+                <button
+                  onClick={() => setOpenMenuId(openMenuId === b.id ? null : b.id)}
+                  className="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                >
+                  <Icon name="more_vert" className="text-[20px]" />
                 </button>
-                {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista' || user?.perfil === 'Técnico de Morgue') && (
-                  <button onClick={async () => { setOpenMenuId(null); setAllocBodyId(b.id); try { const res = await getCamaras({ limit: 100 }); if (Array.isArray(res)) setAllocChambers(res) } catch { toast.error('Erro ao carregar câmaras') }; setAllocChamberId(''); setAllocPosition('') }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
-                    <Icon name="ac_unit" className="text-base" />Alocar à Câmara
-                  </button>
-                )}
-                {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista') && (
-                  <button onClick={() => { navigate(`/bodies/${b.id}/edit`); setOpenMenuId(null) }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2">
-                    <Icon name="edit" className="text-base" />Editar
-                  </button>
-                )}
-                {user?.perfil === 'Administrador Local' && (
-                  <button onClick={() => { setOpenMenuId(null); toast.success('Corpo removido (demo)') }}
-                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
-                    <Icon name="delete" className="text-base" />Remover
-                  </button>
+                {openMenuId === b.id && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setOpenMenuId(null)} />
+                    <div className="absolute right-0 top-full mt-1 z-40 bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant py-1.5 min-w-[180px] animate-in fade-in slide-in-from-top-1">
+                      {canAlloc && b.gavetaId && (
+                        <button
+                          onClick={async () => {
+                            setOpenMenuId(null)
+                            setAllocBodyId(b.id)
+                            try { const res = await getCamaras({ limit: 100 }); if (Array.isArray(res)) setAllocChambers(res) } catch { toast.error('Erro ao carregar câmaras') }
+                            setAllocChamberId(''); setAllocPosition('')
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-sm text-on-surface hover:hover:bg-surface-container-low flex items-center gap-3"
+                        >
+                          <Icon name="swap_horiz" className="text-[18px] text-cyan-500" />
+                          <span>Mover de Câmara</span>
+                        </button>
+                      )}
+                      {canDelete && (
+                        <>
+                          <div className="my-1 border-t border-outline-variant/30" />
+                          <button
+                            onClick={() => { setOpenMenuId(null); setConfirmDeleteId(b.id) }}
+                            className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-3"
+                          >
+                            <Icon name="delete" className="text-[18px]" />
+                            <span>Remover</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
-            </>
-          )}
-        </div>
-      ), className: 'text-right w-12'
+            )}
+          </div>
+        )
+      }, className: 'text-right w-[160px]'
     },
   ]
+
+  // ── Tabs ──
+  const renderTabs = () => (
+    <div className="flex gap-1 p-1 bg-surface-container-high rounded-xl mb-6">
+      {BODY_TABS.map((tab) => (
+        <button
+          key={tab.id}
+          onClick={() => navigate(`/bodies?view=${tab.id}`)}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
+            activeTab === tab.id
+              ? 'bg-surface-container-lowest text-primary shadow-sm'
+              : 'text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <Icon name={tab.icon} className="text-base" />
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+
+  // ── Vista Pertences ──
+  const renderPertences = () => {
+    if (loadingBelongings) return <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
+    if (pertences.length === 0) return (
+      <Card><div className="p-8 text-center">
+        <Icon name="inventory_2" className="text-4xl text-on-surface-variant/30 mb-2" />
+        <p className="text-on-surface-variant">Nenhum pertence registado</p>
+      </div></Card>
+    )
+    return (
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-outline-variant">
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Cadáver</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Categoria</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Descrição</th>
+                <th className="text-center py-3 px-4 font-semibold text-on-surface-variant">Qtd</th>
+                <th className="text-center py-3 px-4 font-semibold text-on-surface-variant">Estado</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Data Registo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pertences.map((p) => (
+                <tr key={p.id} className="border-b border-outline-variant/30 hover:bg-surface-container-low">
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-on-surface">{p.cadaver?.nome || 'Não identificado'}</div>
+                    <div className="text-xs text-on-surface-variant">{p.cadaver?.idUnicoNacional}</div>
+                  </td>
+                  <td className="py-3 px-4 text-on-surface">{p.categoria}</td>
+                  <td className="py-3 px-4 text-on-surface">{p.descricao}</td>
+                  <td className="py-3 px-4 text-center text-on-surface">{p.quantidade}</td>
+                  <td className="py-3 px-4 text-center">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${p.devolvido ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400'}`}>
+                      {p.devolvido ? 'Devolvido' : 'Em guarda'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-on-surface-variant text-xs">{formatDate(p.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    )
+  }
+
+  // ── Vista Devolver Pertences ──
+  const renderDevolver = () => {
+    if (loadingBelongings) return <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
+    const pendentes = pertences.filter((p) => !p.devolvido)
+    if (pendentes.length === 0) return (
+      <Card><div className="p-8 text-center">
+        <Icon name="check_circle" className="text-4xl text-green-400 mb-2" />
+        <p className="text-on-surface-variant">Todos os pertences foram devolvidos</p>
+      </div></Card>
+    )
+    return (
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-outline-variant">
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Cadáver</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Categoria</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Descrição</th>
+                <th className="text-center py-3 px-4 font-semibold text-on-surface-variant">Qtd</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">QR Saco</th>
+                <th className="text-center py-3 px-4 font-semibold text-on-surface-variant">Acção</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendentes.map((p) => (
+                <tr key={p.id} className="border-b border-outline-variant/30 hover:bg-surface-container-low">
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-on-surface">{p.cadaver?.nome || 'Não identificado'}</div>
+                    <div className="text-xs text-on-surface-variant">{p.cadaver?.idUnicoNacional}</div>
+                  </td>
+                  <td className="py-3 px-4 text-on-surface">{p.categoria}</td>
+                  <td className="py-3 px-4 text-on-surface">{p.descricao}</td>
+                  <td className="py-3 px-4 text-center text-on-surface">{p.quantidade}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-on-surface-variant">{p.codigoQRSaco || '-'}</td>
+                  <td className="py-3 px-4 text-center">
+                    <button onClick={() => { setDevolverId(p.id); setDevolverForm({ receptorNome: '', receptorBI: '' }) }}
+                      className="px-3 py-1.5 text-xs font-medium bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                      Devolver
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    )
+  }
+
+  // ── Vista Familiares ──
+  const renderFamiliares = () => {
+    if (loadingBelongings) return <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
+    if (familiares.length === 0) return (
+      <Card><div className="p-8 text-center">
+        <Icon name="family_restroom" className="text-4xl text-on-surface-variant/30 mb-2" />
+        <p className="text-on-surface-variant">Nenhum familiar registado</p>
+      </div></Card>
+    )
+    return (
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-outline-variant">
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Cadáver</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Nome</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Nº BI</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Telefone</th>
+                <th className="text-left py-3 px-4 font-semibold text-on-surface-variant">Parentesco</th>
+                <th className="text-center py-3 px-4 font-semibold text-on-surface-variant">Declarante</th>
+              </tr>
+            </thead>
+            <tbody>
+              {familiares.map((f) => (
+                <tr key={f.id} className="border-b border-outline-variant/30 hover:bg-surface-container-low">
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-on-surface">{f.cadaver?.nome || 'Não identificado'}</div>
+                    <div className="text-xs text-on-surface-variant">{f.cadaver?.idUnicoNacional}</div>
+                  </td>
+                  <td className="py-3 px-4 text-on-surface font-medium">{f.nome}</td>
+                  <td className="py-3 px-4 text-on-surface">{f.numeroBI || '-'}</td>
+                  <td className="py-3 px-4 text-on-surface">{f.telefone || '-'}</td>
+                  <td className="py-3 px-4 text-on-surface">{f.grauParentesco}</td>
+                  <td className="py-3 px-4 text-center">
+                    {f.declarante ? (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Sim</span>
+                    ) : (
+                      <span className="text-on-surface-variant text-xs">Não</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    )
+  }
 
   if (error) return <ConnectionError message={error} onRetry={fetchData} />
 
@@ -195,39 +462,51 @@ export function BodiesList() {
     <>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em]">Gestão de Corpos</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">{total} corpo(s) registado(s)</p>
+          <h1 className="text-on-surface text-4xl font-black leading-tight tracking-[-0.033em]">
+            {activeTab === 'lista' ? 'Gestão de Corpos' : activeTab === 'pertences' ? 'Pertences' : activeTab === 'devolver' ? 'Devolver Pertences' : 'Familiares'}
+          </h1>
+          <p className="text-on-surface-variant text-sm mt-1">{total} corpo(s) registado(s)</p>
         </div>
-        <div className="flex gap-2">
-          {selected.size > 0 && (
-            <span className="text-sm text-gray-500 self-center">{selected.size} selecionado(s)</span>
-          )}
-          {(user?.perfil === 'Administrador Local' || user?.perfil === 'Recepcionista') && (
-            <Link to="/bodies/entry" className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
-              <Icon name="add" className="text-xl" />
-              <span className="text-sm font-medium">Novo Registo</span>
+        {activeTab === 'lista' && (
+          <div className="flex gap-2">
+            {selected.size > 0 && (
+              <span className="text-sm text-on-surface-variant self-center">{selected.size} selecionado(s)</span>
+            )}
+            {(user?.perfil === 'Administrador Local' || user?.perfil === 'Administrador Nacional' || user?.perfil === 'Recepcionista') && (
+              <Link to="/bodies/entry" className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl hover:bg-primary/90 transition-colors shadow-md">
+                <Icon name="add" className="text-xl" />
+                <span className="font-label-md">Novo Registo</span>
             </Link>
           )}
         </div>
+        )}
       </div>
 
-      {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 mt-4 p-3 bg-primary/5 border border-primary/20 rounded-lg">
-          <span className="text-sm font-medium text-primary">{selected.size} selecionado(s)</span>
+      {renderTabs()}
+
+      {activeTab !== 'lista' ? (
+        activeTab === 'pertences' ? renderPertences() :
+        activeTab === 'devolver' ? renderDevolver() :
+        activeTab === 'familiares' ? renderFamiliares() : null
+      ) : (
+        <>
+          {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mt-4 px-4 py-2.5 bg-primary/5 border border-primary/20 rounded-xl">
+          <span className="text-sm font-semibold text-primary mr-2">{selected.size} selecionado(s)</span>
           <button onClick={() => handleBulkAction('export')} disabled={exporting}
-            className="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 flex items-center gap-1">
+            className="px-3 py-1.5 text-sm font-medium bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low flex items-center gap-1.5 transition-colors shadow-sm">
             <Icon name="download" className="text-base" />Exportar
           </button>
           <button onClick={() => handleBulkAction('schedule')}
-            className="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 flex items-center gap-1">
+            className="px-3 py-1.5 text-sm font-medium bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low flex items-center gap-1.5 transition-colors shadow-sm">
             <Icon name="calendar_month" className="text-base" />Agendar Autópsia
           </button>
           <button onClick={() => handleBulkAction('block')}
-            className="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 flex items-center gap-1">
+            className="px-3 py-1.5 text-sm font-medium bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low flex items-center gap-1.5 transition-colors shadow-sm">
             <Icon name="block" className="text-base" />Bloquear
           </button>
           <button onClick={() => setSelected(new Set())}
-            className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700">Limpar</button>
+            className="ml-auto px-3 py-1.5 text-sm text-on-surface-variant hover:text-on-surface font-medium">Limpar</button>
         </div>
       )}
 
@@ -235,9 +514,9 @@ export function BodiesList() {
         <div className="flex flex-wrap gap-4 mb-4">
           <input placeholder="Pesquisar por código ou nome..." value={search}
             onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            className="flex-1 min-w-[200px] rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm focus:ring-primary/50 focus:border-primary/50" />
+            className="flex-1 min-w-[200px] rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm focus:ring-primary/50 focus:border-primary/50" />
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}
-            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+            className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm">
             <option value="">Todos os estados</option>
             <option value="entrada">Entrada</option>
             <option value="em_camara">Em Câmara</option>
@@ -246,7 +525,7 @@ export function BodiesList() {
             <option value="saiu">Saiu</option>
           </select>
           <button onClick={() => setShowAdvanced(!showAdvanced)}
-            className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg flex items-center gap-1">
+            className="px-3 py-2 text-sm text-on-surface-variant hover:text-on-surface border border-outline-variant rounded-lg flex items-center gap-1">
             <Icon name="tune" className="text-lg" />
             {showAdvanced ? 'Menos Filtros' : 'Mais Filtros'}
           </button>
@@ -257,9 +536,9 @@ export function BodiesList() {
         </div>
 
         {showAdvanced && (
-          <div className="flex flex-wrap gap-4 mb-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+          <div className="flex flex-wrap gap-4 mb-4 p-4 bg-surface-container-low rounded-lg border border-outline-variant">
             <select value={origin} onChange={(e) => setOrigin(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm">
               <option value="">Todas origens</option>
               <option>Hospital</option>
               <option>Via Pública</option>
@@ -268,29 +547,29 @@ export function BodiesList() {
               <option>Outro</option>
             </select>
             <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" placeholder="Data início" />
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm" placeholder="Data início" />
             <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm" placeholder="Data fim" />
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm" placeholder="Data fim" />
             <select value={gender} onChange={(e) => setGender(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm">
               <option value="">Todos os sexos</option>
               <option value="Masculino">Masculino</option>
               <option value="Feminino">Feminino</option>
               <option value="Indeterminado">Indeterminado</option>
             </select>
             <select value={identified} onChange={(e) => setIdentified(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm">
               <option value="">Todos</option>
               <option value="true">Identificados</option>
               <option value="false">Não identificados</option>
             </select>
             <button onClick={() => { setOrigin(''); setDateFrom(''); setDateTo(''); setGender(''); setIdentified(''); setPage(1) }}
-              className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">Limpar filtros</button>
+              className="px-3 py-2 text-sm text-on-surface-variant hover:text-on-surface">Limpar filtros</button>
           </div>
         )}
 
         {loading ? (
-          <div className="animate-pulse space-y-3">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />)}</div>
+          <div className="animate-pulse space-y-3">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-10 bg-surface-container-high rounded" />)}</div>
         ) : data.length === 0 ? (
           <EmptyState icon="inventory_2" title="Nenhum corpo encontrado" description="Tente alterar os filtros ou registar um novo corpo." />
         ) : (
@@ -299,18 +578,18 @@ export function BodiesList() {
       </Card>
       <Pagination page={page} limit={15} total={total} onPageChange={setPage} />
 
-      {/* <Modal open={!!allocBodyId} onClose={() => setAllocBodyId(null)} title="Alocar Corpo à Câmara">
+      <Modal open={!!allocBodyId} onClose={() => setAllocBodyId(null)} title="Alocar Corpo à Câmara">
         <div className="space-y-4">
           {allocChambers.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-4">Nenhuma câmara com posições livres</p>
+            <p className="text-sm text-on-surface-variant text-center py-4">Nenhuma câmara com posições livres</p>
           ) : (
             <>
               <div>
                 <label className="block text-sm font-medium mb-1">Câmara</label>
                 <select value={allocChamberId} onChange={(e) => { setAllocChamberId(e.target.value); setAllocPosition('') }}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm">
                   <option value="">Selecione uma câmara</option>
-                  {allocChambers.filter((c) => c.status === 'ativa' && c.gavetas?.some((g) => g.status === 'livre')).map((c) => {
+                  {allocChambers.filter((c) => c.status === 'operacional' && c.gavetas?.some((g) => g.status === 'livre')).map((c) => {
                     const livres = c.gavetas?.filter((g) => g.status === 'livre').length || 0
                     return <option key={c.id} value={c.id}>{c.numero} ({livres} livre(s))</option>
                   })}
@@ -318,11 +597,11 @@ export function BodiesList() {
               </div>
               {allocChamberId && (
                 <div>
-                  <label className="block text-sm font-medium mb-1">Posição</label>
+                  <label className="block text-sm font-medium mb-1">Posição (Gaveta)</label>
                   <div className="flex flex-wrap gap-2">
                     {allocChambers.find((c) => c.id === allocChamberId)?.gavetas?.filter((g) => g.status === 'livre').map((g) => (
-                      <button key={g.numero} onClick={() => setAllocPosition(g.numero)}
-                        className={`px-3 py-1.5 text-sm font-mono rounded-lg border-2 transition-all ${allocPosition === g.numero ? 'bg-primary text-white border-primary' : 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'}`}>
+                      <button key={g.id} onClick={() => setAllocPosition(g.id)}
+                        className={`px-3 py-1.5 text-sm font-mono rounded-lg border-2 transition-all ${allocPosition === g.id ? 'bg-primary text-white border-primary' : 'bg-status-available/10 text-status-available border-status-available hover:bg-status-available/20'}`}>
                         {g.numero}
                       </button>
                     ))}
@@ -330,22 +609,106 @@ export function BodiesList() {
                 </div>
               )}
               <div className="flex justify-end gap-3 pt-2">
-                <button onClick={() => setAllocBodyId(null)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+                <button onClick={() => setAllocBodyId(null)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
                 <button onClick={async () => {
-                  if (!allocBodyId || !allocChamberId || !allocPosition) return
+                  if (!allocBodyId || !allocPosition) return
                   try {
-                    // await updateChamberPosition(allocChamberId, allocPosition, allocBodyId)
+                    await alocarCadaver(allocBodyId, allocPosition)
                     toast.success('Corpo alocado com sucesso')
                     setAllocBodyId(null)
                     fetchData()
-                  } catch (err: any) { toast.error(err.response?.data?.error || 'Erro ao alocar') }
+                  } catch (err: any) { 
+                    toast.error(err.response?.data?.message || 'Erro ao alocar') 
+                  }
                 }} disabled={!allocChamberId || !allocPosition}
                   className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50">Confirmar Alocação</button>
               </div>
             </>
           )}
         </div>
-      </Modal> */}
+      </Modal>
+
+      <Modal open={!!confirmDeleteId} onClose={() => setConfirmDeleteId(null)} title="Confirmar Remoção" size="sm">
+        <div className="space-y-5">
+          <div className="flex justify-center">
+            <div className="w-14 h-14 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+              <Icon name="warning" className="text-3xl text-red-600" />
+            </div>
+          </div>
+          <div className="text-center">
+            <p className="text-on-surface font-semibold text-lg">Remover este corpo?</p>
+            <p className="text-sm text-on-surface-variant mt-1">Esta acção não pode ser revertida. Todos os dados associados serão perdidos.</p>
+          </div>
+          <div className="flex gap-3">
+            <button onClick={() => setConfirmDeleteId(null)}
+              className="flex-1 px-4 py-2.5 text-sm font-medium border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors">
+              Cancelar
+            </button>
+            <button onClick={async () => {
+              if (!confirmDeleteId) return
+              try {
+                await deleteCadaver(confirmDeleteId)
+                toast.success('Corpo removido com sucesso')
+                setConfirmDeleteId(null)
+                fetchData()
+              } catch (err: any) {
+                toast.error(err.response?.data?.message || 'Erro ao remover corpo')
+              }
+            }}
+              className="flex-1 px-4 py-2.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+              Sim, Remover
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Devolver Pertence */}
+      <Modal open={!!devolverId} onClose={() => setDevolverId(null)} title="Devolver Pertence" size="sm">
+        <div className="space-y-4">
+          <div className="flex justify-center">
+            <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
+              <Icon name="assignment_return" className="text-3xl text-primary" />
+            </div>
+          </div>
+          <p className="text-center text-on-surface-variant text-sm">Preencha os dados do receptor</p>
+          <input
+            placeholder="Nome do receptor"
+            value={devolverForm.receptorNome}
+            onChange={(e) => setDevolverForm({ ...devolverForm, receptorNome: e.target.value })}
+            className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Nº BI do receptor"
+            value={devolverForm.receptorBI}
+            onChange={(e) => setDevolverForm({ ...devolverForm, receptorBI: e.target.value })}
+            className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+          />
+          <div className="flex gap-3">
+            <button onClick={() => setDevolverId(null)}
+              className="flex-1 px-4 py-2.5 text-sm font-medium border border-outline-variant rounded-lg hover:bg-surface-container-low">
+              Cancelar
+            </button>
+            <button onClick={async () => {
+              if (!devolverId || !devolverForm.receptorNome || !devolverForm.receptorBI) return
+              try {
+                await devolverPertence(devolverId, devolverForm.receptorNome, devolverForm.receptorBI)
+                toast.success('Pertence devolvido com sucesso')
+                setDevolverId(null)
+                // Recarregar lista
+                getAllPertences({ devolvido: false }).then(setPertences)
+              } catch (err: any) {
+                toast.error(err.response?.data?.message || 'Erro ao devolver pertence')
+              }
+            }} disabled={!devolverForm.receptorNome || !devolverForm.receptorBI}
+              className="flex-1 px-4 py-2.5 text-sm font-medium bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50">
+              Confirmar Devolução
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
+  )}
+</>
   )
 }
+

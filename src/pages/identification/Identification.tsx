@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { getBodies, updateBody } from '../../services/body.service'
 import type { Body } from '../../types'
 import { Card } from '../../components/common/Card'
@@ -77,7 +77,7 @@ export function Identification() {
     setEditId(b.id)
   }
 
-  const canEdit = user?.role === 'admin' || user?.role === 'recepcionista' || user?.role === 'tecnico'
+  const canEdit = user?.perfil === 'Administrador Nacional' || user?.role === 'admin' || user?.role === 'recepcionista' || user?.role === 'tecnico'
 
   const daysInMorgue = (b: Body) => Math.floor((Date.now() - new Date(b.entryDate || b.createdAt).getTime()) / (1000 * 60 * 60 * 24))
 
@@ -91,7 +91,7 @@ export function Identification() {
         return (
           <span className="inline-flex items-center gap-1.5">
             <Icon name={iconName} className={`text-base ${iconColor}`} />
-            {name || <span className="text-gray-400 italic">Não identificado</span>}
+            {name || <span className="text-on-surface-variant italic">Não identificado</span>}
           </span>
         )
       },
@@ -102,7 +102,7 @@ export function Identification() {
     {
       key: 'permanencia', header: 'Permanência', render: (b) => {
         const d = daysInMorgue(b)
-        const color = d > 14 ? 'text-red-600 font-semibold' : d > 7 ? 'text-amber-600' : 'text-gray-600'
+        const color = d > 14 ? 'text-red-600 font-semibold' : d > 7 ? 'text-amber-600' : 'text-on-surface-variant'
         return <span className={color}>{d} dias</span>
       },
     },
@@ -137,8 +137,8 @@ export function Identification() {
 
   return (
     <>
-      <h1 className="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em]">Gestão de Identificação</h1>
-      <p className="text-gray-500 dark:text-gray-400 text-sm mt-1 mb-6">Corpos pendentes de identificação</p>
+      <h1 className="text-on-surface text-4xl font-black leading-tight tracking-[-0.033em]">Gestão de Identificação</h1>
+      <p className="text-on-surface-variant text-sm mt-1 mb-6">Corpos pendentes de identificação</p>
 
       <div className="grid grid-cols-4 gap-4 mb-6">
         {stats.map((s) => (
@@ -147,7 +147,7 @@ export function Identification() {
               <Icon name={s.icon} className={`text-3xl ${s.color}`} />
               <div>
                 <p className="text-2xl font-bold">{s.value}</p>
-                <p className="text-xs text-gray-500">{s.label}</p>
+                <p className="text-xs text-on-surface-variant">{s.label}</p>
               </div>
             </div>
           </Card>
@@ -156,27 +156,27 @@ export function Identification() {
 
       <div className="flex flex-wrap gap-3 mb-4">
         <select value={filters.gender} onChange={(e) => { setFilters({ ...filters, gender: e.target.value }); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800">
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest">
           <option value="">Todos os sexos</option>
           <option>Masculino</option>
           <option>Feminino</option>
           <option>Indeterminado</option>
         </select>
         <input type="date" value={filters.dateFrom} onChange={(e) => { setFilters({ ...filters, dateFrom: e.target.value }); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800" placeholder="Data início" />
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest" placeholder="Data início" />
         <input type="date" value={filters.dateTo} onChange={(e) => { setFilters({ ...filters, dateTo: e.target.value }); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800" placeholder="Data fim" />
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest" placeholder="Data fim" />
         <input value={filters.origin} onChange={(e) => { setFilters({ ...filters, origin: e.target.value }); setPage(1) }}
-          className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 w-48" placeholder="Filtrar por origem..." />
+          className="border border-outline-variant rounded-lg px-3 py-2 text-sm bg-surface-container-lowest w-48" placeholder="Filtrar por origem..." />
         {(filters.origin || filters.dateFrom || filters.dateTo || filters.gender) && (
           <button onClick={() => { setFilters({ origin: '', dateFrom: '', dateTo: '', gender: '', status: 'entrada' }); setPage(1) }}
-            className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">Limpar</button>
+            className="px-3 py-2 text-sm text-on-surface-variant hover:text-on-surface">Limpar</button>
         )}
       </div>
 
       <Card>
         {loading ? (
-          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />)}</div>
+          <div className="animate-pulse p-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-10 bg-surface-container-high rounded" />)}</div>
         ) : data.length === 0 ? (
           <EmptyState icon="badge" title="Nenhum corpo pendente de identificação" />
         ) : (
@@ -188,20 +188,20 @@ export function Identification() {
       <Modal open={!!editId} onClose={() => setEditId(null)} title="Atualizar Identificação">
         <form onSubmit={handleUpdate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Nome Completo</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Nome Completo</label>
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Idade</label>
+              <label className="block text-sm font-medium text-on-surface-variant mb-1">Idade</label>
               <input type="number" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+                className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Sexo</label>
+              <label className="block text-sm font-medium text-on-surface-variant mb-1">Sexo</label>
               <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2">
+                className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2">
                 <option value="">Selecione</option>
                 <option>Masculino</option>
                 <option>Feminino</option>
@@ -210,12 +210,12 @@ export function Identification() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Documento</label>
+            <label className="block text-sm font-medium text-on-surface-variant mb-1">Documento</label>
             <input value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2" />
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2" />
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setEditId(null)} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancelar</button>
+            <button type="button" onClick={() => setEditId(null)} className="px-4 py-2 text-sm border border-outline-variant rounded-lg">Cancelar</button>
             <button type="submit" className="px-4 py-2 text-sm bg-primary text-white rounded-lg">Atualizar</button>
           </div>
         </form>
@@ -223,3 +223,4 @@ export function Identification() {
     </>
   )
 }
+
