@@ -78,7 +78,7 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             <img
               alt="Logo SNGM"
               className="w-7 h-7 object-contain brightness-0 invert"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuAu2m9RRa-LlHbHloUHjrf-2ci5m_soz0PgxCJXueWnjwJowVkMWhBhYwbAU_F39uty279793pFjE5GyXDpUDNPnQWPRnOsIB047pcHf74HSiP79sTrc0yDImFXI8dYHPEtk1w7muIjmQFbNTG1Uw96lSBcjkDKmWN6cQDgUg0LVoVG6--q7ERfdVWP_c8VW1Vc83ZM__uaRCgXsm3LXMWcBZKGNyiO_68v9TgttWFE_Vz4MFKXuMZ3eLELj7Q02MfQ7a9rzmDKXtg"
+              src="/logo.png"
             />
           </div>
           <div className="min-w-0 flex-1">

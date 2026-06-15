@@ -1,30 +1,15 @@
 import { api } from './api'
-import type { User, UserRole } from '../types'
+import type { User } from '../types'
 
 const ROLE_TO_PERFIL: Record<string, string> = {
-  admin: 'Administrador Local',
-  recepcionista: 'Recepcionista',
-  tecnico: 'Técnico de Morgue',
-  medico: 'Médico Legista',
-  administrativo: 'Administrativo',
-  financeiro: 'Financeiro',
-  policia: 'Polícia',
-  funeraria: 'Funerária',
-}
-
-const PERFIL_TO_ROLE: Record<string, UserRole> = {
-  'Administrador': 'admin',
-  'Administrador Local': 'admin',
-  'Administrador Nacional': 'admin_nacional',
-  'Recepcionista': 'recepcionista',
-  'Técnico': 'tecnico',
-  'Técnico de Morgue': 'tecnico',
-  'Médico': 'medico',
-  'Médico Legista': 'medico',
-  'Administrativo': 'administrativo',
-  'Financeiro': 'financeiro',
-  'Polícia': 'policia',
-  'Funerária': 'funeraria',
+  'Administrador Local': 'Administrador Local',
+  'Administrador Nacional': 'Administrador Nacional',
+  'Recepcionista': 'Recepcionista',
+  'Técnico de Morgue': 'Técnico de Morgue',
+  'Médico Legista': 'Médico Legista',
+  'Coordenador': 'Coordenador',
+  'Gestor Provincial': 'Gestor Provincial',
+  'Auditor': 'Auditor',
 }
 
 type ApiUsuario = {
@@ -54,7 +39,7 @@ function mapUsuario(u: ApiUsuario): User {
     updatedAt: u.updatedAt ?? u.createdAt,
     username: u.email,
     fullName: u.nome,
-    role: PERFIL_TO_ROLE[u.perfil] ?? (u.perfil?.toLowerCase() as UserRole) ?? 'admin',
+    role: u.perfil,
     active: u.ativo,
     lastLogin: u.ultimoAcesso,
   }

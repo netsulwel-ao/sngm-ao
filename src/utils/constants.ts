@@ -1,23 +1,22 @@
-import type { UserRole } from '../types'
-
 export const ROLE_LABELS: Record<string, string> = {
-  admin: 'Administrador',
-  recepcionista: 'Recepcionista',
-  tecnico: 'Técnico',
-  medico: 'Médico',
-  administrativo: 'Administrativo',
-  financeiro: 'Financeiro',
-  policia: 'Polícia',
-  funeraria: 'Funerária',
-  admin_nacional: 'Administrador Nacional',
-  auditor: 'Auditor Nacional',
-  gestor_minsa: 'Gestor MINSA',
-  gestor_provincial: 'Gestor Provincial',
-  agente_sic: 'Agente SIC',
-  magistrado: 'Magistrado/Procurador',
+  'Administrador Local': 'Administrador Local',
+  'Administrador Nacional': 'Administrador Nacional',
+  'Recepcionista': 'Recepcionista',
+  'Técnico de Morgue': 'Técnico de Morgue',
+  'Médico Legista': 'Médico Legista',
+  'Coordenador': 'Coordenador',
+  'Gestor Provincial': 'Gestor Provincial',
+  'Auditor': 'Auditor',
 }
 
-type MenuRole = Extract<UserRole, 'admin' | 'recepcionista' | 'tecnico' | 'medico' | 'administrativo' | 'financeiro' | 'policia' | 'funeraria' | 'admin_nacional' | 'auditor' | 'gestor_minsa' | 'gestor_provincial' | 'agente_sic' | 'magistrado'>
+// Roles que o Administrador Local pode criar (só operacionais da morgue)
+export const ADMIN_LOCAL_CREATABLE_ROLES = [
+  'Recepcionista',
+  'Técnico de Morgue',
+  'Médico Legista',
+]
+
+type MenuRole = string
 
 export const ROLE_PERMISSIONS: Record<MenuRole, string[]> = {
   admin: ['dashboard', 'bodies', 'chambers', 'autopsies', 'blocks', 'releases', 'reports', 'admin'],

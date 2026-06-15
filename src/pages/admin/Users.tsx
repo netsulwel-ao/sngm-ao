@@ -10,7 +10,7 @@ import { Modal } from '../../components/common/Modal'
 import { EmptyState } from '../../components/common/EmptyState'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { ConnectionError } from '../../components/common/ConnectionError'
-import { ROLE_LABELS } from '../../utils/constants'
+import { ROLE_LABELS, ADMIN_LOCAL_CREATABLE_ROLES } from '../../utils/constants'
 import { formatDate } from '../../utils/formatters'
 import toast from 'react-hot-toast'
 import { Icon } from '../../components/common/Icon'
@@ -25,12 +25,16 @@ export function Users() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
-  const [form, setForm] = useState({ username: '', password: '', fullName: '', email: '', role: 'admin' as string, morgueId: '' })
+  const [form, setForm] = useState({ username: '', password: '', fullName: '', email: '', role: 'Recepcionista', morgueId: '' })
   const [morgues, setMorgues] = useState<{ id: string; nome: string }[]>([])
   const [filterRole, setFilterRole] = useState('')
   const [filterActive, setFilterActive] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const [showPass, setShowPass] = useState<{ username: string; password: string } | null>(null)
+
+  const availableRoles = currentUser?.perfil === 'Administrador Local'
+    ? Object.fromEntries(Object.entries(ROLE_LABELS).filter(([k]) => ADMIN_LOCAL_CREATABLE_ROLES.includes(k)))
+    : ROLE_LABELS
 
   const fetchData = () => {
     console.log('📥 [USERS PAGE] fetchData() iniciado', { page, filterRole, filterActive })
@@ -72,7 +76,7 @@ export function Users() {
       }
       setShowCreate(false)
       setEditId(null)
-      setForm({ username: '', password: '', fullName: '', email: '', role: 'admin', morgueId: '' })
+      setForm({ username: '', password: '', fullName: '', email: '', role: 'Recepcionista', morgueId: '' })
       fetchData()
     } catch (err: any) { toast.error(err.response?.data?.message || err.response?.data?.error || 'Erro') }
   }
@@ -99,7 +103,7 @@ export function Users() {
   }
 
   const openEdit = (u: User) => {
-    setForm({ username: u.username ?? u.email, password: '', fullName: u.fullName ?? u.nome, email: u.email || '', role: u.role ?? u.perfil, morgueId: '' })
+    setForm({ username: u.username ?? u.email, password: '', fullName: u.fullName ?? u.nome, email: u.email || '', role: u.perfil ?? u.role ?? '', morgueId: '' })
     setEditId(u.id)
     setShowCreate(true)
   }
@@ -115,8 +119,9 @@ export function Users() {
     { key: 'fullName', header: 'Nome' },
     { key: 'email', header: 'Email', render: (u) => u.email || '-' },
     { key: 'role', header: 'Função', render: (u) => {
-      const colors: Record<string, string> = { admin: 'bg-red-100 text-red-800', medico: 'bg-blue-100 text-blue-800', tecnico: 'bg-amber-100 text-amber-800', recepcionista: 'bg-green-100 text-green-800', financeiro: 'bg-purple-100 text-purple-800', funeraria: 'bg-surface-container-high text-on-surface', policia: 'bg-indigo-100 text-indigo-800', administrativo: 'bg-cyan-100 text-cyan-800' }
-      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[u.role ?? ''] || 'bg-surface-container-high text-on-surface'}`}>{u.role ? ROLE_LABELS[u.role] : u.perfil}</span>
+      const roleName = u.perfil || u.role || ''
+      const colors: Record<string, string> = { 'Administrador Local': 'bg-red-100 text-red-800', 'Administrador Nacional': 'bg-red-100 text-red-800', 'Médico Legista': 'bg-blue-100 text-blue-800', 'Técnico de Morgue': 'bg-amber-100 text-amber-800', 'Recepcionista': 'bg-green-100 text-green-800', 'Coordenador': 'bg-purple-100 text-purple-800', 'Gestor Provincial': 'bg-indigo-100 text-indigo-800', 'Auditor': 'bg-cyan-100 text-cyan-800' }
+      return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[roleName] || 'bg-surface-container-high text-on-surface'}`}>{ROLE_LABELS[roleName] || roleName}</span>
     }},
     { key: 'active', header: 'Estado', render: (u) => <StatusBadge status={u.active ? 'ativa' : 'inativa'} /> },
     { key: 'lastLogin', header: 'Último Login', render: (u) => u.lastLogin ? formatDate(u.lastLogin) : '-' },
@@ -212,7 +217,7 @@ export function Users() {
             <label className="block text-sm font-medium text-on-surface-variant mb-1">Função</label>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
               className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2">
-              {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(availableRoles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           {currentUser?.perfil === 'Administrador Nacional' && morgues.length > 0 && (

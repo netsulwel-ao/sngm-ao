@@ -1,18 +1,4 @@
-export type UserRole =
-  | 'admin'
-  | 'recepcionista'
-  | 'tecnico'
-  | 'medico'
-  | 'administrativo'
-  | 'financeiro'
-  | 'policia'
-  | 'funeraria'
-  | 'admin_nacional'
-  | 'auditor'
-  | 'gestor_minsa'
-  | 'gestor_provincial'
-  | 'agente_sic'
-  | 'magistrado'
+export type UserRole = string
 
 export interface User {
   id: string

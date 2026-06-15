@@ -106,13 +106,12 @@ export function Login() {
   return (
     <div className="bg-institutional min-h-screen flex flex-col font-body-md text-on-surface selection:bg-primary-fixed selection:text-on-primary overflow-x-hidden">
       <main className="flex-grow flex items-center justify-center p-4 sm:p-gutter relative z-10">
-        <div className="bg-surface-container-lowest w-full max-w-[440px] rounded-xl shadow-2xl overflow-hidden border border-outline-variant/30 flex flex-col items-center mx-auto">
-          <div className="w-full pt-8 pb-6 sm:pt-12 sm:pb-8 flex flex-col items-center border-b border-outline-variant/10 px-6 text-center">
-            <img alt="SNGM-AO Logo" className="h-24 sm:h-32 w-auto mb-4 sm:mb-6 object-contain" src="https://lh3.googleusercontent.com/aida/ADBb0ug27-ANcHf4q08Oyk8OdjERiqwI-d2xx6M382PoYTYoNEKumi9j6u5zILlS4GE8bKLXw_aA8ihsp7q9LtFBd0W7k5euYMPZnctTPFA4WmTC5r1AFjYgZW9uRZazt8AiAxOJu5kccIauhW9L79nVgo2aODPsWplhsXMDK1IU3W_DTsKACgHqh0ZlkyS7ekvcXyOxt38D3DA7jdCsxvz0g-KWYkRAVnizqiCAOmjHb-EsZcI_CXHf65sh_aVM" />
-            <h1 className="font-headline-md text-headline-md sm:text-headline-lg text-primary tracking-tight">SNGM-AO</h1>
-            <p className="font-label-sm text-[10px] sm:text-label-sm text-on-surface-variant/70 uppercase tracking-widest mt-1">Soberania e Dignidade</p>
+        <div className="bg-surface-container-lowest w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-outline-variant/30 mx-4">
+          <div className="text-center p-8">
+            <img alt="SNGM-AO Logo" className="h-20 w-auto mx-auto mb-3 object-contain" src="/logo-slogan.png" />
+            <p className="font-label-sm text-label-sm text-on-surface-variant mt-3">Autentique-se no Sistema</p>
           </div>
-          <div className="p-6 sm:p-10 w-full">
+          <div className="p-8 pt-0 w-full">
             {error && (
               <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-lg bg-error-container text-on-error-container font-label-md text-label-sm border border-error/20">
                 <span className="material-symbols-outlined text-[18px]">error</span>
