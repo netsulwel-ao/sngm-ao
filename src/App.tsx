@@ -23,6 +23,7 @@ import { Settings } from './pages/admin/Settings'
 import { Audit } from './pages/admin/Audit'
 import { Identification } from './pages/identification/Identification'
 import { ManualPage } from './pages/manual/ManualPage'
+import { Profile } from './pages/profile/Profile'
 import { MorguesList } from './pages/morgues/MorguesList'
 
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -105,7 +106,8 @@ export default function App() {
       <Route path="/admin/settings" element={<AppLayout><Settings /></AppLayout>} />
       <Route path="/morgues" element={<AppLayout><MorguesList /></AppLayout>} />
       <Route path="/manual" element={<AppLayout><ManualPage /></AppLayout>} />
-      <Route path="/admin/audit" element={<AppLayout><Audit /></AppLayout>} />
+          <Route path="/admin/audit" element={<AppLayout><Audit /></AppLayout>} />
+          <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
