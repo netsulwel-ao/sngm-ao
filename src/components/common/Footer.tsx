@@ -7,7 +7,7 @@ export function Footer({ minimal = false }: FooterProps) {
     return (
       <footer className="w-full py-2 px-4 bg-surface-container-lowest border-t border-outline-variant/20">
         <div className="max-w-7xl mx-auto text-center">
-          <p className="font-label-sm text-label-sm text-on-surface-variant">© 2024 SNGM-AO. República de Angola. Ministério da Saúde.</p>
+          <p className="font-label-sm text-label-sm text-on-surface-variant">© 2026 SNGM-AO. República de Angola. Ministério da Saúde.</p>
         </div>
       </footer>
     )
@@ -43,7 +43,7 @@ export function Footer({ minimal = false }: FooterProps) {
 
           {/* Copyright */}
           <div className="text-center md:text-right">
-            <p className="font-label-md text-label-md text-on-surface-variant mb-1">© 2024 SNGM-AO</p>
+            <p className="font-label-md text-label-md text-on-surface-variant mb-1">© 2026 SNGM-AO</p>
             <p className="font-label-sm text-label-sm text-on-surface-variant/60">Ministério da Saúde - República de Angola</p>
           </div>
         </div>

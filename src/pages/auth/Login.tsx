@@ -234,7 +234,7 @@ export function Login() {
             <a href="#" onClick={(e) => e.preventDefault()} className="font-label-sm text-[10px] sm:text-label-sm text-white/50 hover:text-white transition-colors">Conformidade Legal</a>
           </div>
           <div className="flex flex-col items-center md:items-end order-3">
-            <p className="font-label-sm text-[10px] sm:text-label-sm text-white/40">© 2024 SNGM-AO. República de Angola.</p>
+            <p className="font-label-sm text-[10px] sm:text-label-sm text-white/40">© 2026 SNGM-AO. República de Angola.</p>
             <p className="font-label-sm text-[10px] sm:text-label-sm text-white/30">Todos os direitos reservados ao Ministério da Saúde.</p>
           </div>
         </div>
