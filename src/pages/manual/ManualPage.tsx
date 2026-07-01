@@ -710,7 +710,7 @@ function ConteudoSecao({ id }: { id: string }) {
             <div className="border border-outline-variant rounded-lg p-4">
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-6 h-6 rounded bg-violet-100 dark:bg-violet-900 flex items-center justify-center text-xs font-bold text-violet-700 dark:text-violet-300">MP</span>
-                <h5 className="font-bold text-on-surface">Magistrado/Procurador</h5>
+                <h5 className="font-bold text-on-surface">Magistrado/Procuradores</h5>
               </div>
               <p className="text-xs text-on-surface-variant">Acesso judicial: bloqueio de cadáveres, solicitação de autópsias e consulta de relatórios.</p>
             </div>
